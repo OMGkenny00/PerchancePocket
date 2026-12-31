@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Perchance Pocket, a fan-made app for perchance.org" width="100%">
+  <img src="docs/banner.png" alt="Perchance Pocket, the unofficial app for perchance.org" width="100%">
 </p>
 
 <p align="center">
-  <b>A fresh look for <a href="https://perchance.org">Perchance</a> on Android.</b><br>
+  <b>The unofficial app that gives a fresh look to <a href="https://perchance.org">Perchance</a> on Android.</b><br>
   The same tools, in a full-screen app made for your phone.
 </p>
 
