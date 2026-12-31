@@ -1,2 +1,64 @@
-# PerchancePocket
-A perchange fan made app for android that give a refresh on the Perchange UI and functionality.
+<p align="center">
+  <img src="docs/banner.png" alt="Perchance Pocket, a fan-made app for perchance.org" width="100%">
+</p>
+
+<p align="center">
+  <b>A fresh look for <a href="https://perchance.org">Perchance</a> on Android.</b><br>
+  The same tools, in a full-screen app made for your phone.
+</p>
+
+<p align="center">
+  <a href="https://github.com/OMGkenny00/PerchancePocket/releases/latest"><b>Download the latest version</b></a>
+</p>
+
+---
+
+Perchance Pocket puts a new interface on top of [perchance.org](https://perchance.org). Perchance still does all the work: the images, the chats and the AI helper are the real ones. The app only changes how they look and how you get to them.
+
+It's a non-profit project made by a fan. It isn't made or run by Perchance.
+
+<!-- Screenshots: put the pictures in docs/ and add them here, for example:
+<p align="center">
+  <img src="docs/home.png" width="30%"> <img src="docs/images.png" width="30%"> <img src="docs/helper.png" width="30%">
+</p>
+-->
+
+## What you get
+
+- **One home page** for images, chat, stories, RPG and building your own
+- **A clean look** for Perchance's own tools, in dark or light. Pages made by the community keep their original style
+- **Community browser** with search, categories, sorting and a page of the day
+- **Favourites** you can sort, group and rename
+- **The AI helper as a chat screen**, with your live page one tap away
+- **Login and account pages** that fit your phone
+- **One movable menu button** in place of the top bar and floating buttons
+- **Updates inside the app**, offered on the home page when they're out
+
+### Meet the buddy
+
+<img src="docs/buddy.png" alt="The buddy: resting, working, working, celebrating and done" width="420">
+
+He sits at the top of the screen while the AI helper builds, and tells you when it's done. Tap him to go straight to your page.
+
+## Install
+
+1. On your phone, open the [latest release](https://github.com/OMGkenny00/PerchancePocket/releases/latest) and download the APK.
+2. Open the file. Android asks you to allow installs from your browser, because the app isn't on the Play Store.
+3. That's it. Later versions show up on the app's home page, where you tap **Update**.
+
+You need Android 10 or newer.
+
+## Privacy and adverts
+
+- Your email and password are typed into Perchance's own form. The app restyles that form and doesn't read what you type.
+- Favourites and recent pages stay on your phone. The app has no server and no tracking of its own. It asks GitHub for the latest release when it opens, at most every six hours.
+- Perchance's adverts stay visible and full size, because they pay for the site. Please keep it that way in contributions.
+- While the AI helper is building, the app shows a notification and stays running. It stops as soon as the helper is done.
+
+## Something wrong?
+
+Open the page that's wrong, then choose **Menu > More options > Copy a problem report** and paste it into a [new issue](https://github.com/OMGkenny00/PerchancePocket/issues/new). A screenshot helps a lot. Email addresses are taken out of the report, but read it before you post it.
+
+## Contributing
+
+Ideas, fixes and bug reports are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build the app and what each file does.

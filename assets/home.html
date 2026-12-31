@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Perchance Pocket</title>
+<style>
+:root{--ink:#0C0C0E;--panel:#151517;--line:#28272C;--text:#EDEDEF;--soft:#A8A8B0;--accent:#5F62F1;--tint:#A5B4FC;--mono:"Roboto Mono",ui-monospace,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--ink);color-scheme:dark}
+body{margin:0 auto;max-width:720px;padding:18px 16px 88px;background:var(--ink);color:var(--text);font:16px/1.4 Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left}
+button:active{opacity:.6}
+:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
+[hidden]{display:none!important}
+h1{margin:0;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.3px}
+h2{margin:0;font-size:15px;font-weight:500;color:var(--soft)}
+.sub{margin:2px 0 16px;color:var(--soft);font-size:14px}
+.acct{display:flex;justify-content:space-between;align-items:center;margin:-6px 0 18px}
+.acct #mode{border:0;padding:0;color:var(--soft)}
+.acct button{height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;font-size:15px}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.brand svg{width:50px;height:54px;stroke-width:3;flex:none}
+.brand p{margin:2px 0 0;color:var(--soft);font-size:14px}
+.deck{margin-top:0}
+.deck+.deck{margin-top:10px}
+.deck.three{grid-template-columns:repeat(3,1fr)}
+.three .card{min-height:92px;padding:12px;gap:10px}
+.three .card b{font-size:14px}
+.three .card svg{width:23px;height:23px}
+.card.wide{grid-column:1/-1;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start}
+.card.wide svg{flex:none}
+.genrow{display:flex;align-items:center;border-top:1px solid var(--line)}
+.genrow .gen{border:0;min-width:0}
+.star{width:48px;height:64px;margin-right:-12px;flex:none;display:grid;place-items:center;color:#5C5B63}
+.star svg{width:22px}
+.star[aria-pressed=true]{color:var(--tint)}
+.star[aria-pressed=true] svg{stroke-width:2.2}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+.icon{width:44px;height:44px;margin:-6px -10px 0 0;display:grid;place-items:center;color:var(--soft)}
+.icon svg{width:22px}
+.search{display:flex;align-items:center;gap:10px;height:50px;padding:0 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.search:focus-within{border-color:var(--accent)}
+.search svg{width:20px;color:var(--soft);flex:none}
+.search input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:var(--text);font:inherit;user-select:text;-webkit-user-select:text}
+.search input::placeholder{color:var(--soft)}
+section{margin-top:26px}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;min-height:32px}
+.head button{color:var(--soft);font-size:14px;padding:8px 0 8px 16px}
+.deck{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.card{min-height:112px;padding:14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.card svg{width:26px;height:26px}
+.card b{display:block;font-size:16px;font-weight:500;line-height:1.25}
+.card span{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:var(--soft)}
+.card.lead{grid-column:1/-1;border-color:rgba(95,98,241,.65);background:rgba(95,98,241,.09);min-height:120px}
+.card.lead svg{width:30px;height:30px}
+.card svg{color:var(--tint)}
+.card.lead b{font-size:19px}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.go{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:54px;padding:8px 14px}
+.go svg{width:21px;height:21px;color:var(--soft);flex:none}
+.go div{min-width:0}
+.go b{display:block;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.go span,.meta{display:block;font:12px/1.5 var(--mono);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x{width:48px;height:54px;display:grid;place-items:center;color:var(--soft);flex:none}
+.x svg{width:16px}
+.up{padding:16px;background:rgba(95,98,241,.09);border:1px solid rgba(95,98,241,.65);border-radius:12px}
+.up b{display:block;font-size:17px;font-weight:500}
+.up p{margin:6px 0 0;font-size:14px;color:var(--soft);white-space:pre-line}
+.up p:empty{display:none}
+#upBad{color:#FF9B8F}
+.up .acts{display:flex;gap:10px;margin-top:14px}
+.up .acts button{flex:1;height:46px;border:1px solid #3A393F;border-radius:10px;text-align:center}
+.up .acts .main{background:var(--accent);border-color:var(--accent);color:#FFF}
+.up .acts button:disabled{opacity:.6}
+.x.on{color:var(--tint)}.x.on svg{width:20px;fill:currentColor}
+.star[aria-pressed=true] svg{fill:currentColor}
+#undo{position:fixed;left:16px;right:16px;bottom:76px;z-index:3;display:flex;align-items:center;gap:12px;min-height:50px;padding:0 6px 0 16px;background:#19181D;border:1px solid #3A393F;border-radius:12px;font-size:15px}
+#undo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#undo button{height:44px;padding:0 14px;color:var(--tint);font-weight:500}
+
+.day{display:flex;align-items:stretch;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.day .gen{padding:12px;align-items:center;min-width:0}
+.day .gen p{-webkit-line-clamp:3}
+.day .gen b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.day .star{margin:0;height:auto}
+.text{height:44px;padding:0 0 0 16px;color:var(--tint);font-size:15px;flex:none}
+.one{display:block;margin:0 0 14px;font-size:13px;color:var(--soft)}
+.one select,.form input,.form select{display:block;width:100%;height:46px;margin-top:4px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:16px Roboto,system-ui,sans-serif;outline:0;user-select:text;-webkit-user-select:text}
+.form input:focus,.form select:focus{border-color:var(--accent)}
+.fhead{display:flex;align-items:center;min-height:44px;margin-top:14px}
+.fhead h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mv{width:44px;height:48px;display:grid;place-items:center;color:var(--soft);flex:none}
+.mv svg{width:18px}.mv:disabled{opacity:.25}
+.form{padding:14px;border-top:1px solid var(--line);background:#111113}
+.form label{display:block;font-size:13px;color:var(--soft);margin-bottom:12px}
+.form .acts{display:flex;gap:10px}
+.form .acts button{flex:1;height:46px;border:1px solid #3A393F;border-radius:10px;text-align:center}
+.form .acts .main{background:var(--accent);border-color:var(--accent);color:#FFF}
+.form .acts .bad{color:#FF9B8F}
+
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--ink);border-top:1px solid var(--line);z-index:2}
+nav button{flex:1;max-width:240px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--soft)}
+nav svg{width:22px;height:22px}
+nav [aria-current=page]{color:var(--text)}
+nav [aria-current=page] svg{color:var(--tint)}
+
+.strip{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.chip{flex:none;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--soft);white-space:nowrap}
+.chip[aria-pressed=true]{background:rgba(95,98,241,.2);border-color:var(--accent);color:var(--text)}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.picks label{font-size:13px;color:var(--soft)}
+#whereBox{grid-column:1/-1}
+mark{background:none;color:var(--tint);font-weight:500}
+.why{display:block;margin:0 0 5px;font-size:13px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picks select{display:block;width:100%;height:44px;margin-top:4px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:15px Roboto,system-ui,sans-serif}
+.status{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 4px;min-height:32px;font-size:13px;color:var(--soft)}
+.toggle{flex:none;display:flex;align-items:center;gap:8px;min-height:40px}
+.toggle input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.gen{flex:1;width:100%;display:flex;gap:14px;padding:12px 0}
+.pic{width:84px;height:84px;flex:none;border-radius:10px;overflow:hidden;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;color:var(--soft)}
+.pic svg{width:26px}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.gen div.t{min-width:0;flex:1}
+.gen b{display:block;font-weight:500;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gen p{margin:2px 0 5px;font-size:14px;line-height:1.35;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gen .meta{color:var(--text)}
+.note{padding:22px 0;color:var(--soft);font-size:15px}
+.note button{display:block;margin-top:14px;height:44px;padding:0 18px;border:1px solid var(--soft);border-radius:10px;color:var(--text)}
+@media (min-width:560px){.deck{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div id="home">
+  <div class="acct"><button id="mode">Light mode</button><button id="acct">Log in</button></div>
+  <div class="brand"><svg viewBox="32 29 46 50" aria-hidden="true"><path d="M42.500 34.500 37 36.300a5 5 0 0 0-3.200 6.300l9.200 28.200a5 5 0 0 0 1.500 2.200" stroke="#8C8C98"/><rect x="45" y="32" width="31" height="44" rx="5.500"/><path d="M60.500 43.500c1 7 3 9.200 9 10.500-6 1.300-8 3.500-9 10.500-1-7-3-9.200-9-10.500 6-1.300 8-3.500 9-10.500z" stroke="var(--tint)"/></svg>
+    <div><h1>Perchance Pocket</h1><p>A fan-made app for perchance.org</p></div></div>
+  <label class="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/></svg>
+    <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search tools and community" aria-label="Search tools and community"></label>
+  <div id="results" hidden><section><div class="list" id="found"></div></section></div>
+  <main id="main">
+    <section id="upBox" hidden><div class="up"><b id="upTitle"></b><p id="upNotes"></p><p id="upBad" role="alert"></p><div class="acts"><button id="upLater">Later</button><button id="upGo" class="main">Update</button></div></div></section>
+    <section id="contBox" hidden><div class="head"><h2>Continue</h2></div><div class="list" id="cont"></div></section>
+    <section id="dayBox" hidden><div class="head"><h2>Community page of the day</h2><button id="dayNext">Show another</button></div><div id="day"></div></section>
+    <div id="groups"></div>
+  </main>
+</div>
+
+<div id="community" hidden>
+  <div class="top"><div><h1>Community</h1><p class="sub">Generators, games and apps people have made</p></div>
+    <button class="icon" id="refresh" aria-label="Refresh the list"><svg viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.500-5.600M17.300 2.800v4h-4"/></svg></button></div>
+  <label class="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5"/></svg>
+    <input id="cq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search titles, descriptions, tags" aria-label="Search community"></label>
+  <div class="strip" id="cats"></div>
+  <div class="picks">
+    <label id="whereBox" hidden>Search in<select id="where"><option value="all">Everything</option><option value="t">Titles only</option><option value="d">Descriptions only</option><option value="g">Tags only</option></select></label>
+    <label>Sort by<select id="sort"><option value="best" hidden disabled>Best match</option><option value="views">Most viewed</option><option value="gain">Gaining views</option><option value="new">Latest updates</option></select></label>
+    <label>Updated<select id="when"><option value="0">Any time</option><option value="1">Today</option><option value="7">This week</option><option value="30">This month</option><option value="365">This year</option></select></label>
+  </div>
+  <div class="status"><span id="status"></span><label class="toggle"><input type="checkbox" id="safe" checked>Hide 18+</label></div>
+  <div id="gens"></div>
+  <div id="note" class="note" hidden></div>
+  <div id="more"></div>
+</div>
+
+<div id="saved" hidden>
+  <div class="top"><div><h1>Favourites</h1><p class="sub" id="favSub"></p></div><button class="text" id="org">Organise</button></div>
+  <label class="one" id="favSort">Sort by<select id="fsort"><option value="mine">My order</option><option value="name">Name</option><option value="opened">Last opened</option><option value="uses">Most opened</option></select></label>
+  <div id="fav"></div>
+  <p class="note" id="noFav">No favourites yet. Tap the star on anything in Community, or choose Add to favourites in a page’s menu.</p>
+  <section id="recBox" hidden><div class="head"><h2>Recent</h2><button id="clear">Clear</button></div><div class="list" id="rec"></div></section>
+</div>
+
+<div id="undo" role="status" hidden><span id="undoText"></span><button id="undoGo">Undo</button></div>
+
+<nav>
+  <button id="navHome" aria-current="page"></button>
+  <button id="navCommunity"></button>
+  <button id="navSaved"></button>
+  <button id="navForum"></button>
+</nav>
+<script>
+var P = 'https://perchance.org/';
+var ICON = {
+  home:'<path d="M4 11l8-7 8 7M6 9.500V20h12V9.500"/>',
+  image:'<rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="8.700" cy="9.600" r="1.600"/><path d="M4 17l5-4.500 3.200 2.800L16 11l4.500 4.300"/>',
+  chat:'<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/><path d="M8.500 8.500h7M8.500 11.800h4.500"/>',
+  person:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c.6-4 3.600-6 7.500-6s6.900 2 7.500 6"/>',
+  book:'<path d="M12 6.500C10 5 7 4.500 3.500 4.500v13.500c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20"/>',
+  sword:'<path d="M20 4l-1 5-8.500 8.500-4-4L15 5z"/><path d="M5 12l7 7M8 16l-4 4"/>',
+  camera:'<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/>',
+  brush:'<path d="M20 4c-4 1.500-8 5-10 8.500l2 2C15.500 12.500 18.500 8 20 4z"/><path d="M9 13.500c-2.500 0-3 2-3.300 3.500-.2 1-.9 1.700-1.700 2 3.500 1 7.500.3 7.500-3"/>',
+  text:'<path d="M5 6h14M5 10.500h14M5 15h9M5 19.500h6"/>',
+  spark:'<path d="M11 4c1 6 2.800 7.800 8.500 9-5.700 1.200-7.500 3-8.500 9-1-6-2.800-7.800-8.500-9C8.200 11.800 10 10 11 4zM18.500 3v4M16.500 5h4"/>',
+  people:'<circle cx="9" cy="9" r="3.300"/><path d="M3 19c.4-3.300 2.800-5 6-5s5.600 1.700 6 5M15.500 6a3.300 3.300 0 0 1 0 6M17.500 14.500c2 .6 3.200 2.200 3.500 4.500"/>',
+  forum:'<path d="M3.500 5.500h12v8H9l-3 3v-3H3.500z"/><path d="M18.500 9h2v8H18v3l-3-3h-4"/>',
+  key:'<circle cx="8" cy="15.500" r="4"/><path d="M11 12.500 19.500 4M16 7.500l2.500 2.500M13.500 10l1.500 1.500"/>',
+  cap:'<path d="M2.500 9.500 12 5l9.500 4.500L12 14zM6.500 11.800V16c1.500 1.400 3.300 2 5.500 2s4-.6 5.500-2v-4.200"/>',
+  star:'<path d="M12 3.500l2.600 5.500 6 .7-4.400 4.100 1.100 6L12 16.900l-5.300 2.900 1.100-6L3.400 9.700l6-.7z"/>',
+  clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
+  back:'<path d="M9 7l-5 5 5 5M4 12h10a6 6 0 0 1 6 6"/>',
+  search:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 20.500 20.500"/>',
+  link:'<path d="M7 17 17 7M9 7h8v8"/>',
+  up:'<path d="M6 14.500l6-6 6 6"/>',
+  down:'<path d="M6 9.500l6 6 6-6"/>',
+  help:'<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.700a2.500 2.500 0 1 1 3.700 2.200c-.8.4-1.200 1-1.200 1.900M12 16.500v.1"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>'
+};
+/* To change what's on the home page, edit these lists. */
+var GROUPS = [
+  { name: 'Images', lead: ['image','Make images','Describe a picture and pick an art style','ai-text-to-image-generator'],
+    three: [['camera','Photos','ai-photo-generator'], ['brush','Anime','ai-anime-generator'], ['person','Characters','ai-character-generator']] },
+  { name: 'Chat', two: [['person','Character chat','Talk to characters you create','ai-character-chat'], ['chat','AI chat','A quick chat or roleplay','ai-chat']] },
+  { name: 'Stories and games', three: [['book','Story','ai-story-generator'], ['sword','RPG','ai-rpg'], ['text','Free writing','ai-text-generator']] },
+  { name: 'Create your own', wide: [['spark','Build with the AI helper','Describe an app, game or generator','minimal#edit:new']] },
+  { name: 'Help', three: [['help','Welcome','welcome'], ['cap','Guide','tutorial'], ['book','Examples','examples']] }
+];
+/* Community categories: name, Perchance tag to ask for, words that put a generator in it. */
+var CATS = [
+  ['All'],
+  ['Images','image',/\b(images?|(?<!-)art|photos?|pictures?|anime|flux|diffusion|text.to.image|draw\w*|portraits?|logos?|imagen\w*)\b/],
+  ['Chat','chat',/\b(chat\w*|roleplay\w*|companions?|assistants?|tavern|bots?)\b/],
+  ['Stories','story',/\b(stor(y|ies)|writ(e|er|ing)|novels?|plots?|fan.?fiction|books?|poems?)\b/],
+  ['RPG','rpg',/\b(rpgs?|d&d|dnd|dungeons?|adventures?|quests?|campaigns?|lorebooks?)\b/],
+  ['Games','game',/\b(games?|play|arcade|shooter|racing|puzzles?|simulat(or|ion)|sandbox|survival|3d|juego\w*)\b/],
+  ['Characters','character',/\b(characters?|oc|persona\w*|fursona|personality)\b/],
+  ['Names and ideas','names',/\b(names?|ideas?|prompts?|random\w*|words?|quotes?)\b/],
+  ['Video and sound','music',/\b(videos?|music|songs?|audio|sounds?|voices?|tts|text.to.speech)\b/],
+  ['Tools','tool',/\b(tools?|editors?|converters?|trackers?|calculators?|planners?|utilit(y|ies)|plugins?|templates?)\b/]
+];
+var ADULT = /(\bnsfw\b|18\s?\+|\badults?\b|\bporn\w*|\bhentai\b|\bsex\w*|\bnud(e|es|ity)\b|\bnaked\b|\berotic\w*|\bfetish\w*|\blewd\b|\bsmut\b|\bkink\w*|\bxxx\b|\brule ?34\b|\bgooner\b|\buncensored\b|\bboobs?\b|\bsensual\b|\bbdsm\b)/;
+
+var $ = function (id) { return document.getElementById(id); };
+var none = function () {};
+var app = window.App || { open: function (u) { console.log('open ' + u); }, resume: none, close: none, addFavourite: none, removeFavourite: none, setFavourites: none, clearRecents: none, account: none, light: none, update: none, updateLater: none };
+var state = { open: [], favourites: [], recents: [] };
+
+function icon(n) {
+  var s = document.createElement('span');
+  s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>';
+  return s.firstChild;
+}
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function row(ic, title, sub, go, x) {
+  var r = el('div', 'row'), b = el('button', 'go'), d = el('div');
+  b.append(d);
+  d.append(el('b', '', title));
+  if (sub) d.append(el('span', '', sub));
+  b.onclick = go;
+  r.append(b);
+  if (x) {
+    var c = el('button', 'x' + (x.on ? ' on' : ''));
+    c.setAttribute('aria-label', x.label + ' ' + title);
+    c.append(icon(x.icon || 'x'));
+    c.onclick = x.go;
+    r.append(c);
+  }
+  return r;
+}
+function fill(box, nodes) { box.replaceChildren.apply(box, nodes); }
+function short(url) { return url.replace(/^https:\/\//, '').replace(/[?#].*$/, ''); }
+function opener(url) { return function () { if (document.activeElement) document.activeElement.blur(); app.open(url); }; }
+
+/* ------------------------------------------------ home */
+function tile(cls, ic, title, sub, page) {
+  var c = el('button', 'card ' + cls), d = el('div');
+  d.append(el('b', '', title));
+  if (sub) d.append(el('span', '', sub));
+  c.append(icon(ic), d);
+  c.onclick = opener(P + page);
+  return c;
+}
+var PAGES = [];
+GROUPS.forEach(function (g) {
+  var s = el('section'), h = el('div', 'head');
+  h.append(el('h2', '', g.name));
+  s.append(h);
+  function deck(cls, list) { var d = el('div', 'deck ' + cls); fill(d, list); s.append(d); }
+  if (g.lead) { deck('', [tile('lead', g.lead[0], g.lead[1], g.lead[2], g.lead[3])]); PAGES.push([g.lead[0], g.lead[1], g.lead[3]]); }
+  if (g.two) deck('', g.two.map(function (t) { PAGES.push([t[0], t[1], t[3]]); return tile('', t[0], t[1], t[2], t[3]); }));
+  if (g.three) deck('three', g.three.map(function (t) { PAGES.push([t[0], t[1], t[2]]); return tile('', t[0], t[1], '', t[2]); }));
+  if (g.wide) deck('', g.wide.map(function (t) { PAGES.push([t[0], t[1], t[3]]); return tile('wide', t[0], t[1], t[2], t[3]); }));
+  $('groups').append(s);
+});
+
+/* A new version of the app itself. It's only downloaded once Update is tapped. */
+function drawUpdate(u) {
+  $('upBox').hidden = !u;
+  if (!u) return;
+  $('upTitle').textContent = u.busy ? (u.percent < 100 ? 'Getting version ' + u.version + '\u2026 ' + Math.max(0, u.percent) + '%' : 'Installing version ' + u.version + '\u2026') : 'Version ' + u.version + ' is ready';
+  $('upNotes').textContent = u.busy ? 'The app closes while Android installs it. Open it again after that.' : u.notes;
+  $('upBad').textContent = u.busy ? '' : u.problem || '';
+  $('upLater').hidden = u.busy;
+  $('upGo').disabled = u.busy;
+  $('upGo').textContent = u.busy ? 'Updating\u2026' : u.problem ? 'Try again' : 'Update';
+}
+function neat(t) { return String(t).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+(?=\S)/u, ''); }
+function render(s) {
+  state = s;
+  s.open.concat(s.recents).forEach(function (p) { p.title = neat(p.title); });
+  $('acct').textContent = s.loggedIn ? 'Account' : 'Log in';
+  $('mode').textContent = s.light ? 'Dark mode' : 'Light mode';
+  drawUpdate(s.update);
+  /* Continue: pages still open first, then the latest others, three at most. */
+  var cont = s.open.map(function (p, i) {
+    return row('back', p.title, 'Still open', function () { app.resume(i); },
+      { label: 'Close', go: function () { app.close(i); } });
+  }).reverse();
+  var openNow = s.open.map(function (p) { return short(p.url); });
+  s.recents.filter(function (p) { return openNow.indexOf(short(p.url)) < 0; }).slice(0, Math.max(0, 3 - cont.length)).forEach(function (p) {
+    cont.push(row('clock', p.title, short(p.url), opener(p.url)));
+  });
+  fill($('cont'), cont);
+  drawFav();
+  fill($('rec'), s.recents.map(function (p) {
+    return row('clock', p.title, short(p.url), opener(p.url),
+      { icon: 'star', on: isFav(p.url), label: isFav(p.url) ? 'Remove from favourites:' : 'Add to favourites:', go: function () { if (isFav(p.url)) unfav(p.url); else app.addFavourite(p.url, p.title); } });
+  }));
+  $('contBox').hidden = !cont.length;
+  $('recBox').hidden = !s.recents.length;
+  Array.prototype.forEach.call(document.querySelectorAll('.star'), mark);
+}
+/* Takes a page out of favourites, however its address was saved, and offers to put it back. */
+var undoTimer = 0;
+function unfav(url) {
+  var before = state.favourites.slice(), gone = before.filter(function (p) { return p.url === url; });
+  if (!gone.length) gone = before.filter(function (p) { return short(p.url) === short(url); });
+  if (!gone.length) return;
+  favs(before.filter(function (p) { return gone.indexOf(p) < 0; }));
+  render(state);
+  $('undoText').textContent = 'Removed ' + gone[0].title;
+  $('undo').hidden = false;
+  $('undoGo').onclick = function () { $('undo').hidden = true; favs(before); render(state); };
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(function () { $('undo').hidden = true; }, 6000);
+}
+function isFav(url) { return state.favourites.some(function (p) { return short(p.url) === short(url); }); }
+
+/* ------------------------------------------------ favourites
+   Kept in your own order. Groups, names and that order are changed in Organise. */
+var organising = false, editing = null;
+function favs(list) { state.favourites = list; app.setFavourites(JSON.stringify(list)); editing = null; drawFav(); }
+function groupsOf(list) {
+  var out = [''];
+  list.forEach(function (p) { if (out.indexOf(p.group || '') < 0) out.push(p.group); });
+  return out;
+}
+function drawFav() {
+  if (editing && $('fav').querySelector('.form')) return; /* don't wipe what is being typed */
+  var all = state.favourites, sort = organising ? 'mine' : $('fsort').value, names = groupsOf(all);
+  if (!all.length) organising = false;
+  $('org').hidden = !all.length;
+  $('org').textContent = organising ? 'Done' : 'Organise';
+  $('favSort').hidden = organising || all.length < 2;
+  $('favSub').textContent = !all.length ? '' : organising ? 'Tap one to rename, group or remove it' : all.length + ' saved';
+  $('noFav').hidden = !!all.length;
+  $('fav').hidden = !all.length;
+  fill($('fav'), names.map(function (g, gi) {
+    var mine = all.filter(function (p) { return (p.group || '') === g; });
+    if (!mine.length) return null;
+    var show = mine.slice();
+    if (sort === 'name') show.sort(function (a, b) { return a.title.localeCompare(b.title); });
+    if (sort === 'opened') show.sort(function (a, b) { return (b.opened || 0) - (a.opened || 0); });
+    if (sort === 'uses') show.sort(function (a, b) { return (b.uses || 0) - (a.uses || 0); });
+    var box = el('div'), rows = el('div', 'list');
+    if (names.length > 1) {
+      var h = el('div', 'fhead');
+      h.append(el('h2', '', g || 'No group'));
+      if (organising && g) h.append(mover('up', 'Move group up: ' + g, gi > 1, function () { swapGroups(gi, gi - 1); }), mover('down', 'Move group down: ' + g, gi < names.length - 1, function () { swapGroups(gi, gi + 1); }));
+      box.append(h);
+    }
+    show.forEach(function (p, i) {
+      if (!organising) { rows.append(row('star', p.title, short(p.url), opener(p.url), { icon: 'star', on: true, label: 'Remove from favourites:', go: function () { unfav(p.url); } })); return; }
+      var r = row('star', p.title, short(p.url), function () { editing = editing === p.url ? null : p.url; $('fav').textContent = ''; drawFav(); });
+      r.append(mover('up', 'Move up: ' + p.title, i > 0, function () { swap(p, mine[i - 1]); }), mover('down', 'Move down: ' + p.title, i < mine.length - 1, function () { swap(p, mine[i + 1]); }));
+      rows.append(r);
+      if (editing === p.url) rows.append(form(p, names));
+    });
+    box.append(rows);
+    return box;
+  }).filter(Boolean));
+}
+function mover(ic, label, can, go) {
+  var b = el('button', 'mv');
+  b.setAttribute('aria-label', label); b.disabled = !can; b.append(icon(ic)); b.onclick = go;
+  return b;
+}
+function swap(a, b) {
+  var l = state.favourites.slice(), i = l.indexOf(a), j = l.indexOf(b);
+  l[i] = b; l[j] = a;
+  favs(l);
+}
+function swapGroups(i, j) {
+  var names = groupsOf(state.favourites), t = names[i], l = [];
+  names[i] = names[j]; names[j] = t;
+  names.forEach(function (g) { l = l.concat(state.favourites.filter(function (p) { return (p.group || '') === g; })); });
+  favs(l);
+}
+function form(p, names) {
+  var f = el('div', 'form'), n = el('input'), s = el('select'), g = el('input'), acts = el('div', 'acts');
+  function field(label, e) { var l = el('label', '', label); l.append(e); f.append(l); return l; }
+  n.value = p.title; n.maxLength = 80;
+  names.forEach(function (x) { var o = el('option', '', x || 'No group'); o.value = '=' + x; s.append(o); });
+  var o = el('option', '', 'New group\u2026'); o.value = '+'; s.append(o);
+  s.value = '=' + (p.group || '');
+  g.maxLength = 40; g.placeholder = 'Such as Stories';
+  field('Name', n); field('Group', s);
+  var gl = field('New group\u2019s name', g);
+  gl.hidden = true;
+  s.onchange = function () { gl.hidden = s.value !== '+'; if (!gl.hidden) g.focus(); };
+  var bad = el('button', 'bad', 'Remove'), ok = el('button', 'main', 'Save');
+  bad.onclick = function () { editing = null; $('fav').textContent = ''; unfav(p.url); };
+  ok.onclick = function () {
+    var q = Object.assign({}, p, { title: n.value.trim() || p.title }), to = s.value === '+' ? g.value.trim() : s.value.slice(1);
+    if (to) q.group = to; else delete q.group;
+    favs(state.favourites.map(function (x) { return x === p ? q : x; }));
+  };
+  acts.append(bad, ok); f.append(acts);
+  return f;
+}
+$('org').onclick = function () { organising = !organising; editing = null; $('fav').textContent = ''; drawFav(); };
+try { $('fsort').value = localStorage.getItem('ppFavSort') || 'mine'; } catch (e) { }
+if (!$('fsort').value) $('fsort').value = 'mine';
+$('fsort').onchange = function () { try { localStorage.setItem('ppFavSort', $('fsort').value); } catch (e) { } drawFav(); };
+function stars() { Array.prototype.forEach.call(document.querySelectorAll('.star'), mark); }
+function mark(b) {
+  var yes = isFav(b.dataset.url);
+  b.setAttribute('aria-pressed', yes);
+  b.setAttribute('aria-label', (yes ? 'Remove from favourites: ' : 'Add to favourites: ') + b.dataset.title);
+}
+$('upGo').onclick = function () { app.update(); };
+$('upLater').onclick = function () { app.updateLater(); };
+$('acct').onclick = function () { app.account(); };
+$('mode').onclick = function () { app.light(!state.light); };
+$('clear').onclick = function () { app.clearRecents(); };
+
+function slugOf(q) {
+  return q.toLowerCase().trim().replace(/^(https?:\/\/)?(www\.)?perchance\.org\//, '').replace(/[?#].*$/, '')
+    .replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '');
+}
+function find() {
+  var q = $('q').value.trim(), low = q.toLowerCase(), seen = {}, rows = [];
+  $('results').hidden = !q;
+  $('main').hidden = !!q;
+  if (!q) return;
+  function add(ic, title, url) {
+    var k = short(url);
+    if (seen[k] || (title + ' ' + k).toLowerCase().indexOf(low) < 0) return;
+    seen[k] = 1;
+    rows.push(row(ic, title, k, opener(url)));
+  }
+  PAGES.forEach(function (t) { add(t[0], t[1], P + t[2]); });
+  state.favourites.forEach(function (p) { add('star', p.title, p.url); });
+  state.recents.forEach(function (p) { add('clock', p.title, p.url); });
+  matches(q, CATS[0], 0, 'best').slice(0, 6).forEach(function (g) {
+    var k = 'perchance.org/' + g.n;
+    if (seen[k]) return;
+    seen[k] = 1;
+    rows.push(row('people', g.t, num(g.v) + ' views', opener(P + g.n)));
+  });
+  rows.push(row('search', 'Search community', 'for \u201c' + q + '\u201d', function () { toCommunity(q); }));
+  var slug = slugOf(q);
+  if (slug && !seen['perchance.org/' + slug]) rows.push(row('link', 'Open this exact page', 'perchance.org/' + slug, opener(P + slug)));
+  fill($('found'), rows);
+}
+$('q').addEventListener('input', find);
+$('q').addEventListener('keydown', function (e) { if (e.key === 'Enter' && $('q').value.trim()) toCommunity($('q').value.trim()); });
+
+/* ------------------------------------------------ switching views */
+var view = 'home';
+[['navHome', 'home', 'Home'], ['navCommunity', 'people', 'Community'], ['navSaved', 'star', 'Favourites'], ['navForum', 'forum', 'Forum']].forEach(function (n) {
+  $(n[0]).append(icon(n[1]), el('span', '', n[2]));
+});
+function showView(v) {
+  if (v !== view) scrollTo(0, 0);
+  if (v !== 'saved' && organising) $('org').onclick();
+  view = v;
+  $('home').hidden = v !== 'home';
+  $('community').hidden = v !== 'community';
+  $('saved').hidden = v !== 'saved';
+  [['navHome', 'home'], ['navCommunity', 'community'], ['navSaved', 'saved']].forEach(function (n) {
+    if (n[1] === v) $(n[0]).setAttribute('aria-current', 'page'); else $(n[0]).removeAttribute('aria-current');
+  });
+  if (v === 'community') { list(); refresh(false); }
+}
+function toCommunity(q) {
+  document.activeElement.blur();
+  $('q').value = ''; find();
+  $('cq').value = q;
+  cat = CATS[0]; chips();
+  showView('community');
+  askTag(q);
+}
+function goBack() {
+  if (view === 'community') {
+    if ($('cq').value) { $('cq').value = ''; list(); } else showView('home');
+    return true;
+  }
+  if (view === 'saved') {
+    if (organising) $('org').onclick(); else showView('home');
+    return true;
+  }
+  if ($('q').value) { $('q').value = ''; find(); return true; }
+  return false;
+}
+$('navHome').onclick = function () { showView('home'); };
+$('navCommunity').onclick = function () { showView('community'); };
+$('navSaved').onclick = function () { showView('saved'); };
+$('navForum').onclick = opener(P + 'forum');
+
+/* ------------------------------------------------ community
+   Perchance's public list gives total views and last edit, newest edits first. The app keeps
+   what it has seen on the phone, so older generators and view history build up over time.
+   Each entry: n name, t title, d description, i image, g tags, v views, e last edit, h history. */
+var DAY = 864e5, KEEP = 20000, STALE = 15 * 6e4;
+var gens = {}, meta = { at: 0, tags: {} }, cat = CATS[0], limit = 40, busy = 0, failed = false;
+
+function store(mode) {
+  return new Promise(function (ok, bad) {
+    var r = indexedDB.open('sparkdeck', 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+    r.onerror = function () { bad(r.error); };
+    r.onsuccess = function () { ok(r.result.transaction('kv', mode).objectStore('kv')); };
+  });
+}
+function load() {
+  return store('readonly').then(function (s) {
+    return new Promise(function (ok) {
+      var r = s.get('community');
+      r.onsuccess = function () { if (r.result) { gens = r.result.gens; meta = r.result.meta; } ok(); };
+      r.onerror = function () { ok(); };
+    });
+  }).catch(none);
+}
+function save() {
+  var names = Object.keys(gens);
+  if (names.length > KEEP) {
+    names.sort(function (a, b) { return gens[b].v - gens[a].v; }).slice(KEEP).forEach(function (n) { delete gens[n]; });
+  }
+  store('readwrite').then(function (s) { s.put({ gens: gens, meta: meta }, 'community'); }).catch(none);
+}
+
+/* The list may arrive bare or wrapped in an object, so look for the array of generators. */
+function rowsIn(x, depth) {
+  if (Array.isArray(x)) return x.length && x[0] && typeof x[0] === 'object' && 'name' in x[0] ? x : null;
+  if (x && typeof x === 'object' && depth < 3) {
+    for (var k in x) { var r = rowsIn(x[k], depth + 1); if (r) return r; }
+  }
+  return null;
+}
+function take(json) {
+  var rows = rowsIn(json, 0) || [], now = Date.now();
+  rows.forEach(function (r) {
+    var name = String(r.name || ''), m = r.metaData || {};
+    if (!/^[\w-]+$/.test(name)) return;
+    if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = {}; } }
+    var old = gens[name], v = Number(r.views) || 0, h = old ? old.h : [];
+    if (!h.length || now - h[h.length - 1][0] > DAY / 2) h.push([now, v]);
+    /* Keep a week of history, plus one point from before it to measure from. */
+    while (h.length > 2 && now - h[1][0] > 7 * DAY) h.shift();
+    var title = String(m.title || '').replace(/\s*\((free|online|no)\b[^)]*\)\s*$/i, '').trim();
+    gens[name] = {
+      n: name, t: (title || name.replace(/-/g, ' ')).slice(0, 120), d: String(m.description || '').slice(0, 220),
+      i: /^https:\/\//.test(m.image || '') ? String(m.image) : '',
+      g: Array.isArray(m.tags) ? m.tags.slice(0, 15).map(String) : [],
+      v: v, e: Number(r.lastEditTime) || 0, h: h
+    };
+  });
+  return rows.length;
+}
+function get(query) {
+  busy++; status();
+  return fetch(P + 'api/getGeneratorList?' + query).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (j) {
+    failed = false;
+    var n = take(j);
+    save();
+    return n;
+  }).finally(function () { busy--; });
+}
+function refresh(force) {
+  if (busy || (!force && Date.now() - meta.at < STALE)) return;
+  get('max=5000').then(function (n) {
+    if (!n) throw new Error('empty');
+    meta.at = Date.now();
+    save();
+  }).catch(function () { failed = true; }).then(function () { list(true); drawDay(); });
+}
+/* Also ask Perchance for a tag, at most once a day each, to find generators not seen yet. */
+function askTag(word) {
+  var tag = word.toLowerCase().trim();
+  if (!tag || tag.length > 40 || Date.now() - (meta.tags[tag] || 0) < DAY) return;
+  meta.tags[tag] = Date.now();
+  get('max=1000&tags=' + encodeURIComponent(tag)).catch(function () { delete meta.tags[tag]; }).then(function () { list(true); });
+}
+
+function words(g) {
+  if (!g.w) Object.defineProperty(g, 'w', { value: (g.n.replace(/-/g, ' ') + ' ' + g.n + ' ' + g.t + ' ' + g.d + ' ' + g.g.join(' ')).toLowerCase() });
+  return g.w;
+}
+/* Where a search looks. Words match from their beginning, so "art" finds "artist" but not "party". */
+var FIELDS = { t: function (g) { return g.t; }, d: function (g) { return g.d; }, g: function (g) { return g.g.join(', '); }, n: function (g) { return g.n.replace(/[-_]/g, ' '); } };
+function finder(term) {
+  var safe = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(/^[a-z0-9]/i.test(term) ? '(^|[^\\p{L}\\p{N}])(' + safe + ')' : '()(' + safe + ')', 'iu');
+}
+function termsOf(q) { return q.trim().split(/\s+/).filter(Boolean).map(finder); }
+/* How well it fits: all words in the title is best, then its web name, its description, its tags. 0 is no match. */
+function fit(g, terms, where) {
+  var has = function (f) { var x = FIELDS[f](g); return terms.every(function (t) { return t.test(x); }); };
+  if (where !== 'all') return has(where) ? 1 : 0;
+  if (has('t')) return 5;
+  if (has('n')) return 4;
+  if (has('d')) return 3;
+  var any = g.t + ' ' + FIELDS.n(g) + ' ' + g.d;
+  if (terms.every(function (t) { return t.test(any); })) return 2;
+  any += ', ' + FIELDS.g(g);
+  return terms.every(function (t) { return t.test(any); }) ? 1 : 0;
+}
+function adult(g) { if (g.a === undefined) Object.defineProperty(g, 'a', { value: ADULT.test(words(g)) }); return g.a; }
+/* What decides its category. A long list of tags usually names everything, so it doesn't count. */
+function about(g) {
+  if (!g.c) Object.defineProperty(g, 'c', { value: (g.n.replace(/-/g, ' ') + ' ' + g.t + ' ' + g.d + ' ' + (g.g.length > 8 ? '' : g.g.join(' '))).toLowerCase() });
+  return g.c;
+}
+function gain(g) { return g.h.length > 1 ? g.v - g.h[0][1] : 0; }
+function matches(q, c, days, sort, where) {
+  var terms = termsOf(q), score = new Map(), since = days ? Date.now() - days * DAY : 0, safe = $('safe').checked;
+  return Object.keys(gens).map(function (n) { return gens[n]; }).filter(function (g) {
+    return g.e >= since && (!c[2] || c[2].test(about(g))) && (!safe || !adult(g)) &&
+      (sort !== 'gain' || gain(g) > 0) && (!terms.length || !!score.set(g, fit(g, terms, where || 'all')).get(g));
+  }).sort(function (a, b) {
+    return sort === 'best' ? score.get(b) - score.get(a) || b.v - a.v : sort === 'new' ? b.e - a.e : sort === 'gain' ? gain(b) - gain(a) : b.v - a.v;
+  });
+}
+function num(n) {
+  return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0).replace('.0', '') + 'K' : String(n);
+}
+function ago(t) {
+  var m = Math.max(0, (Date.now() - t) / 6e4);
+  if (m < 60) return Math.max(1, Math.round(m)) + ' min ago';
+  if (m < 1440) return Math.round(m / 60) + ' h ago';
+  if (m < 43200) return Math.round(m / 1440) + ' d ago';
+  return m < 525600 ? Math.round(m / 43200) + ' mo ago' : Math.round(m / 525600) + ' y ago';
+}
+/* Text with the searched words picked out. A long one starts just before the first of them. */
+function lit(tag, cls, text, terms) {
+  var e = el(tag, cls), at = -1;
+  terms.forEach(function (t) { var m = t.exec(text); if (m && (at < 0 || m.index < at)) at = m.index; });
+  if (tag === 'p' && at > 60) { var cut = text.indexOf(' ', at - 30); text = '\u2026' + text.slice(cut < 0 || cut > at ? at : cut); }
+  while (text) {
+    var hit = null;
+    terms.forEach(function (t) { var m = t.exec(text); if (m && (!hit || m.index + m[1].length < hit[0])) hit = [m.index + m[1].length, m[2].length]; });
+    if (!hit) break;
+    e.append(text.slice(0, hit[0]), el('mark', '', text.slice(hit[0], hit[0] + hit[1])));
+    text = text.slice(hit[0] + hit[1]);
+  }
+  e.append(text);
+  return e;
+}
+/* Says why it's in the results when the title and description don't show it. */
+function why(g, terms) {
+  var left = terms.filter(function (t) { return !t.test(g.t) && !t.test(g.d); });
+  if (!left.length) return null;
+  var tags = g.g.filter(function (x) { return left.some(function (t) { return t.test(x); }); });
+  if (tags.length) return lit('span', 'why', (tags.length > 1 ? 'Tags: ' : 'Tag: ') + tags.slice(0, 4).join(', '), left);
+  return lit('span', 'why', 'Web name: ' + g.n, left);
+}
+function card(g, sort, terms) {
+  terms = terms || [];
+  var b = el('button', 'gen'), pic = el('div', 'pic'), t = el('div', 't');
+  var c = CATS.slice(1).findIndex(function (k) { return k[2].test(about(g)); });
+  var sym = ['image', 'chat', 'book', 'sword', 'spark', 'person', 'text', 'spark', 'spark'][c] || 'spark';
+  pic.append(icon(sym));
+  if (g.i) {
+    var im = el('img');
+    im.loading = 'lazy'; im.alt = ''; im.referrerPolicy = 'no-referrer';
+    im.onload = function () { fill(pic, [im]); };
+    im.onerror = function () { im.remove(); };
+    im.style.cssText = 'position:absolute;opacity:0;width:1px;height:1px';
+    im.addEventListener('load', function () { im.style.cssText = ''; });
+    pic.style.position = 'relative';
+    im.src = g.i;
+    pic.append(im);
+  }
+  t.append(lit('b', '', g.t, terms));
+  if (g.d) t.append(lit('p', '', g.d, terms));
+  var reason = why(g, terms);
+  if (reason) t.append(reason);
+  t.append(el('span', 'meta', (sort === 'gain' ? '+' + num(gain(g)) + ' views, ' + num(g.v) + ' total' : num(g.v) + ' views') + ' \u00b7 ' + ago(g.e)));
+  b.append(pic, t);
+  b.onclick = opener(P + g.n);
+  var line = el('div', 'genrow'), star = el('button', 'star');
+  star.dataset.url = P + g.n;
+  star.dataset.title = g.t;
+  star.append(icon('star'));
+  star.onclick = function () { if (isFav(P + g.n)) unfav(P + g.n); else app.addFavourite(P + g.n, g.t); };
+  mark(star);
+  line.append(b, star);
+  return line;
+}
+/* One page a day from Community: a lively one with a proper description, never 18+, and not one
+   picked in the last month. It stays the same all day unless you ask for another. */
+function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dayPick(another) {
+  var was = {};
+  try { was = JSON.parse(localStorage.getItem('ppDay') || '{}') || {}; } catch (e) { }
+  var past = Array.isArray(was.past) ? was.past : [], own = PAGES.map(function (t) { return t[2].replace(/#.*/, ''); });
+  if (was.day === today() && !another && gens[was.name] && !adult(gens[was.name])) return gens[was.name];
+  var all = Object.keys(gens).map(function (n) { return gens[n]; }).filter(function (g) { return !adult(g) && own.indexOf(g.n) < 0 && past.indexOf(g.n) < 0; });
+  /* Take the strictest set that still leaves a real choice. */
+  var sets = [[3000, 30, 40], [1000, 120, 25], [200, 9999, 10], [0, 9999, 0]].map(function (r) {
+    return all.filter(function (g) { return g.v >= r[0] && Date.now() - g.e < r[1] * DAY && g.d.length >= r[2] && (r[2] < 25 || g.i); });
+  });
+  var pool = sets.find(function (x) { return x.length >= 8; }) || sets[3];
+  if (!pool.length) return gens[was.name] || null;
+  var g = pool[Math.floor(Math.random() * pool.length)];
+  past.push(g.n);
+  try { localStorage.setItem('ppDay', JSON.stringify({ day: today(), name: g.n, past: past.slice(-40) })); } catch (e) { }
+  return g;
+}
+function drawDay(another) {
+  var g = dayPick(another === true);
+  $('dayBox').hidden = !g;
+  if (!g) return;
+  var c = card(g, 'views');
+  c.className = 'day';
+  fill($('day'), [c]);
+}
+$('dayNext').onclick = function () { drawDay(true); };
+function status(n) {
+  if (n != null) status.n = n;
+  var total = Object.keys(gens).length;
+  $('status').textContent = busy ? 'Updating\u2026' : failed && total ? 'Couldn\u2019t update. Showing the saved list.'
+    : total ? (status.n || 0).toLocaleString() + ' of ' + total.toLocaleString() + ' found so far' : '';
+}
+var shownList = [];
+/* A search shows its best matches first. Without one, the list goes back to the order you had. */
+var usual = null, searching = false;
+function ranking() {
+  var q = !!$('cq').value.trim(), best = $('sort').options[0];
+  if (q === searching) return;
+  searching = q;
+  best.hidden = best.disabled = !q;
+  if (q) { usual = $('sort').value; $('sort').value = 'best'; }
+  else { if ($('sort').value === 'best') $('sort').value = usual || 'views'; $('where').value = 'all'; }
+}
+function list(more) {
+  if (view !== 'community') return;
+  if (more !== true) limit = 40;
+  ranking();
+  var sort = $('sort').value, q = $('cq').value.trim(), total = Object.keys(gens).length;
+  var terms = termsOf(q);
+  $('whereBox').hidden = !q;
+  shownList = matches(q, cat, +$('when').value, sort, $('where').value);
+  fill($('gens'), shownList.slice(0, limit).map(function (g) { return card(g, sort, terms); }));
+  status(shownList.length);
+  var note = $('note'), text = '', button = null;
+  if (!total) {
+    text = busy ? 'Loading community generators\u2026' : 'Couldn\u2019t load the community list. Check your connection, then try again.';
+    if (!busy) button = ['Try again', function () { refresh(true); list(); }];
+  } else if (!shownList.length) {
+    if (busy) text = 'Looking for more\u2026';
+    else if (sort === 'gain') text = 'Nothing to compare yet. Perchance only shares total views, so the app records them each day you open Community. Check back tomorrow to see what\u2019s gaining.';
+    else {
+      var inside = cat[0] !== 'All' && q && matches(q, CATS[0], +$('when').value, sort, $('where').value).length;
+      text = inside ? 'Nothing in ' + cat[0] + ' matches \u201c' + q + '\u201d.' : 'Nothing matches that yet.';
+      var slug = slugOf(q);
+      if (inside) button = ['Show ' + inside.toLocaleString() + ' from all categories', function () { cat = CATS[0]; chips(); keep(); list(); }];
+      else if (slug) button = ['Open perchance.org/' + slug, opener(P + slug)];
+    }
+  }
+  note.hidden = !text;
+  fill(note, text ? [el('span', '', text)] : []);
+  if (button) { var b = el('button', '', button[0]); b.onclick = button[1]; note.append(b); }
+}
+function chips() {
+  fill($('cats'), CATS.map(function (c) {
+    var b = el('button', 'chip', c[0]);
+    b.setAttribute('aria-pressed', c === cat);
+    b.onclick = function () { cat = c; Array.prototype.forEach.call($('cats').children, function (x) { x.setAttribute('aria-pressed', x === b); }); keep(); list(); if (c[1]) askTag(c[1]); };
+    return b;
+  }));
+}
+var wait;
+$('cq').addEventListener('input', function () { clearTimeout(wait); wait = setTimeout(list, 150); });
+$('cq').addEventListener('keydown', function (e) { if (e.key === 'Enter') { $('cq').blur(); list(); askTag($('cq').value); } });
+/* Community opens the way it was left. */
+function keep() { try { localStorage.setItem('ppCommunity', JSON.stringify({ sort: $('sort').value === 'best' ? usual : $('sort').value, when: $('when').value, safe: $('safe').checked, cat: cat[0] })); } catch (e) { } }
+try {
+  var was = JSON.parse(localStorage.getItem('ppCommunity') || 'null');
+  if (was) {
+    $('sort').value = was.sort; $('when').value = was.when; $('safe').checked = was.safe !== false;
+    if (!$('sort').value || $('sort').value === 'best') $('sort').value = 'views';
+    if (!$('when').value) $('when').value = '0';
+    cat = CATS.find(function (c) { return c[0] === was.cat; }) || CATS[0];
+  }
+} catch (e) { }
+['sort', 'when', 'safe'].forEach(function (id) { $(id).addEventListener('change', function () { keep(); list(); }); });
+$('where').addEventListener('change', function () { list(); });
+$('refresh').onclick = function () { refresh(true); status(); };
+new IntersectionObserver(function (e) {
+  if (!e[0].isIntersecting || view !== 'community' || limit >= shownList.length) return;
+  var sort = $('sort').value, from = limit, terms = termsOf($('cq').value);
+  limit += 40;
+  $('gens').append.apply($('gens'), shownList.slice(from, limit).map(function (g) { return card(g, sort, terms); }));
+}, { rootMargin: '600px' }).observe($('more'));
+
+chips();
+render(state);
+load().then(function () {
+  list(); find(); drawDay();
+  if (Date.now() - meta.at > DAY / 2) refresh(true); /* keeps the page of the day and home search fresh */
+});
+/* The app can stay open past midnight. */
+document.addEventListener('visibilitychange', function () { if (!document.hidden) drawDay(); });
+</script>
+</body>
+</html>
