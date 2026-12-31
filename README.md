@@ -57,7 +57,12 @@ You need Android 10 or newer.
 
 ## Something wrong?
 
-Open the page that's wrong, then choose **Menu > More options > Copy a problem report** and paste it into a [new issue](https://github.com/OMGkenny00/PerchancePocket/issues/new). A screenshot helps a lot. Email addresses are taken out of the report, but read it before you post it.
+You can report bugs and problems in two places:
+
+- **Here on GitHub:** open a [new issue](https://github.com/OMGkenny00/PerchancePocket/issues/new).
+- **On the Perchance forum:** there will also be a post about the app on the [forum](https://perchance.org/forum), where you can reply with anything you find.
+
+A screenshot helps a lot. So does the app's own report: open the page that's wrong, choose **Menu > More options > Copy a problem report**, and paste it in. Email addresses are taken out of it, but read it before you post it.
 
 ## Contributing
 
