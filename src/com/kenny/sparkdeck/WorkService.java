@@ -49,6 +49,25 @@ public final class WorkService extends Service {
 
     static void end(Context c) { c.stopService(new Intent(c, WorkService.class)); }
 
+    /** Your own agent works on a page from another app, so the page has to keep running. */
+    static void serve(Context c, String page) {
+        try {
+            Intent i = new Intent(c, WorkService.class).putExtra("page", page).putExtra("agent", true);
+            Context.class.getMethod("startForegroundService", Intent.class).invoke(c, i);
+        } catch (Exception e) {
+            Log.w("Sparkdeck", "Can't keep the page running in the background", e);
+            trail(c, "agent service not started: " + (e.getCause() == null ? e : e.getCause()));
+        }
+    }
+
+    private static WorkService running;
+
+    /** Your agent is still at work, so the phone stays awake for another while. */
+    static void renew() {
+        WorkService s = running;
+        if (s != null && s.awake != null) s.awake.acquire(LONGEST);
+    }
+
     /** Says it's finished, for when you're in another app. */
     static void finished(Context c, String page, boolean stopped) {
         try {
@@ -76,7 +95,7 @@ public final class WorkService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         String page = i == null ? "" : i.getStringExtra("page");
         try {
-            startForeground(WORK_NOTE, note(this, WORKING, "The AI helper is building", page == null ? "" : page, true));
+            startForeground(WORK_NOTE, note(this, WORKING, i != null && i.getBooleanExtra("agent", false) ? "Your page is open to your agent" : "The AI helper is building", page == null ? "" : page, true));
         } catch (RuntimeException e) { // Android said no: the build goes on, but only while the app is open
             Log.w("Sparkdeck", "Can't keep building in the background", e);
             trail(this, "background service refused: " + e);
@@ -90,6 +109,7 @@ public final class WorkService extends Service {
             awake.setReferenceCounted(false);
         }
         awake.acquire(LONGEST);
+        running = this;
         try { // keeps the Wi-Fi from dozing off with the screen
             if (wifi == null) {
                 wifi = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE))
@@ -111,6 +131,7 @@ public final class WorkService extends Service {
     @Override public void onTaskRemoved(Intent i) { stopSelf(); }
 
     @Override public void onDestroy() {
+        if (running == this) running = null;
         if (awake != null && awake.isHeld()) awake.release();
         if (wifi != null && wifi.isHeld()) wifi.release();
         trail(this, "background service ended");

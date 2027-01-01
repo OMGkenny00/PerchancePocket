@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     /** The Perchance forum's purple, and its softer version for text and icons. */
     private static final int ACCENT = 0xFF5F62F1;
     private int TINT = 0xFFA5B4FC;
-    private static final int PICK_FILE = 1;
+    private static final int PICK_FILE = 1, PICK_FOLDER = 3, PICK_SYNC = 4;
     /** Pages kept open. Ones you typed in, or are editing, may go over this. */
     private static final int MAX_OPEN = 3;
     private static final int MAX_BUSY = 6;
@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     private static final String[][] PANELS = {
         {"preview", "Page"}, {"ai", "AI helper"}, {"code", "Code"}, {"html", "HTML"}, {"save", "Save"}
     };
+    private static final int[] PANEL_ICONS = {R.drawable.ic_tab_page, R.drawable.ic_tab_ai, R.drawable.ic_tab_code, R.drawable.ic_tab_html, R.drawable.ic_tab_save};
 
     /** What the app knows about a web page beyond its address. */
     private static final class PageState {
@@ -92,8 +93,18 @@ public class MainActivity extends Activity {
         boolean wasIn;
         /** The AI helper is working on this page. */
         boolean busy;
+        /** When it began or ended, and what it's doing now. */
+        long busySince, tookTime;
+        String doing = "";
         /** It was stopped by you, not finished. */
         boolean stopped;
+        /** Until when your own agent may need this page, through the link or a synced folder. */
+        long linkUntil, folderUntil;
+        boolean forAgent() { return linkUntil > 0 || folderUntil > 0; }
+        /** The folder this page is kept in step with. */
+        FolderSync folder;
+        /** The forum's own bar holds the app's menu, so the floating dots aren't needed. */
+        boolean joined;
         /** What the Save tab says. */
         String save = "Save";
         /** It has finished, and you haven't looked yet. */
@@ -146,6 +157,7 @@ public class MainActivity extends Activity {
     private FloatingButton button;
     /** What you see while a page loads, instead of Perchance's look coming and going. */
     private FrameLayout veil;
+    private WebView shownPage, spare;
     private View veilRing;
     private Buddy buddy;
     /** While the buddy celebrates, leave him to it. */
@@ -162,6 +174,8 @@ public class MainActivity extends Activity {
     private final String pageToken = java.util.UUID.randomUUID().toString();
     private ProgressBar progress;
     private LinearLayout panelBar;
+    /** Pixels kept free along the bottom. */
+    private int bottomRoom;
     private ValueCallback<Uri[]> fileCallback;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
@@ -191,6 +205,7 @@ public class MainActivity extends Activity {
                 .replace("%TOKEN%", saver.token).replace("%LIGHT%", String.valueOf(light));
         frameScript = themed(frameScript);
         pageScript = readAsset("page-ui.js").replace("/*%AI%*/", readAsset("ai-ui.js")).replace("/*%CODE%*/", readAsset("code-ui.js"))
+                .replace("/*%AGENT%*/", readAsset("agent-ui.js"))
                 .replace("/*%ACCOUNT%*/", readAsset("account-ui.js"))
                 .replace("%TOKEN%", pageToken);
         pageScript = themed(pageScript);
@@ -206,7 +221,7 @@ public class MainActivity extends Activity {
                 v.setPadding(Math.max(hole[0], in.getSystemWindowInsetLeft()),
                         Math.max(hole[1], in.getSystemWindowInsetTop()),
                         Math.max(hole[2], in.getSystemWindowInsetRight()),
-                        Math.max(hole[3], in.getSystemWindowInsetBottom()));
+                        Math.max(Math.max(hole[3], bottomSpace(in)), in.getSystemWindowInsetBottom()));
                 return in.consumeSystemWindowInsets();
             }
         });
@@ -222,7 +237,7 @@ public class MainActivity extends Activity {
                 });
                 if (button.getVisibility() == View.VISIBLE && (r - l != or - ol || b - t != ob - ot)) {
                     button.post(new Runnable() {
-                        @Override public void run() { if (button.getVisibility() == View.VISIBLE) button.show(); }
+                        @Override public void run() { if (button.getVisibility() == View.VISIBLE) showDots(); }
                     });
                 }
             }
@@ -305,7 +320,7 @@ public class MainActivity extends Activity {
         boolean browsing = browser.getVisibility() == View.VISIBLE;
         for (Session s : sessions) {
             for (WebView w : s.pages) {
-                if ((front && browsing && isShown(w)) || (front && state(w).editing) || state(w).busy) w.onResume();
+                if ((front && browsing && isShown(w)) || (front && state(w).editing) || state(w).busy || state(w).forAgent()) w.onResume();
                 else w.onPause();
             }
         }
@@ -343,6 +358,24 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) { }
         return out;
+    }
+
+    /**
+     * Room kept free along the bottom, so buttons there aren't cut by the screen's rounded corners or
+     * hidden behind the phone's edge. The bigger the corners, the more room.
+     */
+    private int bottomSpace(WindowInsets in) {
+        if (fullscreenView != null) return bottomRoom = 0;
+        int corner = 0;
+        try { // Android 12 and newer say how round the corners are
+            for (int i = 2; i <= 3; i++) { // bottom right, bottom left
+                Object c = WindowInsets.class.getMethod("getRoundedCorner", int.class).invoke(in, i);
+                if (c != null) corner = Math.max(corner, (Integer) c.getClass().getMethod("getRadius").invoke(c));
+            }
+        } catch (Exception ignored) { }
+        int room = Math.max(dp(14), Math.min(dp(28), Math.round(corner * 0.4f)));
+        int choice = settings.getInt("bottomSpace", 0);
+        return bottomRoom = choice == 2 ? 0 : choice == 1 ? Math.round(room * 1.8f) : room;
     }
 
     /** The front camera itself, when it sits at the top of the screen. */
@@ -392,6 +425,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView v, String url) {
                 homeReady = true;
                 refreshHome();
+                home.postDelayed(getReady, 900);
             }
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 return restartAfterCrash();
@@ -453,22 +487,39 @@ public class MainActivity extends Activity {
         pageHolder.addView(veil, match());
         pageHolder.addView(progress, thin);
 
+        // The same size and look as the bar on the Home screen (nav in home.html) and the forum's (frame-ui.js):
+        // 62 high and a line on top, icons of 22, text of 12, 4 in between, 8 at the sides.
         panelBar = new LinearLayout(this);
-        for (final String[] p : PANELS) {
-            TextView t = new TextView(this);
-            t.setText(p[1]);
-            t.setTag(p[0]);
-            t.setTextSize(14);
-            t.setSingleLine(true);
-            t.setGravity(Gravity.CENTER);
-            t.setBackgroundResource(rippleId(android.R.attr.selectableItemBackground));
-            t.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showPanel(p[0]); }
+        android.graphics.drawable.LayerDrawable back = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
+                new android.graphics.drawable.ColorDrawable(colour(0xFF28272C)), new android.graphics.drawable.ColorDrawable(INK)});
+        back.setLayerInset(1, 0, Math.max(1, dp(1)), 0, 0);
+        panelBar.setBackground(back);
+        for (int i = 0; i < PANELS.length; i++) {
+            final String panel = PANELS[i][0];
+            LinearLayout tab = new LinearLayout(this);
+            tab.setOrientation(LinearLayout.VERTICAL);
+            tab.setGravity(Gravity.CENTER);
+            tab.setTag(panel);
+            tab.setBackgroundResource(rippleId(android.R.attr.selectableItemBackground));
+            tab.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showPanel(panel); }
             });
-            panelBar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            android.widget.ImageView icon = new android.widget.ImageView(this);
+            icon.setImageResource(PANEL_ICONS[i]);
+            tab.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+            TextView t = new TextView(this);
+            t.setText(PANELS[i][1]);
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12);
+            t.setSingleLine(true);
+            LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            under.topMargin = dp(4);
+            tab.addView(t, under);
+            panelBar.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
+        panelBar.setPadding(dp(8), dp(1), dp(8), 0);
         panelBar.setVisibility(View.GONE);
-        browser.addView(panelBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
+        browser.addView(panelBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(63)));
 
         root.addView(browser, match());
 
@@ -528,6 +579,27 @@ public class MainActivity extends Activity {
         updateBuddy();
     }
 
+    /** Takes the cover away once the screen underneath has really been drawn, so the old one can't flash by. */
+    private void uncoverWhenDrawn(final WebView w) {
+        if (cover.getVisibility() != View.VISIBLE) {
+            uncover();
+            return;
+        }
+        final CharSequence words = coverText.getText();
+        final boolean[] done = new boolean[1];
+        final Runnable off = new Runnable() {
+            @Override public void run() {
+                if (done[0]) return;
+                done[0] = true;
+                if (!isDestroyed() && words.equals(coverText.getText())) uncover(); // or something else is being covered by now
+            }
+        };
+        w.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long id) { w.postOnAnimation(off); }
+        });
+        w.postDelayed(off, 500);
+    }
+
     // ---------------------------------------------------------------- hiding a page while it gets its look
 
     /** Puts the app's own screen in front of a page that has just begun to load. */
@@ -542,11 +614,37 @@ public class MainActivity extends Activity {
         }, 9000);
     }
 
-    private void lift(WebView w) {
-        PageState st = state(w);
+    /** Covers the old page the moment you go somewhere else, not just when the next one begins. */
+    private void leaveFor(final WebView w, String url) {
+        if (!Library.isPerchance(url) || state(w).accountOnly) return;
+        if (url.contains("#") && Library.key(url).equals(Library.key(w.getUrl()))) return; // stays on this page
+        drape(w);
+        final PageState st = state(w);
+        final int load = st.loads;
+        w.postDelayed(new Runnable() { // it was a download, or nothing came
+            @Override public void run() { if (st.loads == load) lift(w); }
+        }, 6000);
+    }
+
+    /** Takes the cover away once what is underneath has really been drawn. */
+    private void lift(final WebView w) {
+        final PageState st = state(w);
         if (st == null || !st.veiled) return;
         st.veiled = false;
-        if (isShown(w)) showVeil(false);
+        if (!isShown(w)) return;
+        final int load = st.loads;
+        final boolean[] done = new boolean[1];
+        final Runnable show = new Runnable() {
+            @Override public void run() {
+                if (done[0]) return;
+                done[0] = true;
+                if (st.loads == load && !st.veiled && isShown(w)) showVeil(false);
+            }
+        };
+        w.postVisualStateCallback(load, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long id) { w.postOnAnimation(show); }
+        });
+        w.postDelayed(show, 350);
     }
 
     private void showVeil(boolean on) {
@@ -679,6 +777,9 @@ public class MainActivity extends Activity {
     private void showHome() {
         hideKeyboard();
         browser.setVisibility(View.GONE);
+        shownPage = null;
+        home.removeCallbacks(getReady);
+        home.postDelayed(getReady, 1500);
         button.setVisibility(View.GONE);
         home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         voice.stop();
@@ -705,7 +806,15 @@ public class MainActivity extends Activity {
         home.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         veil.animate().cancel();
         if (state(s.top()).veiled) showVeil(true);
-        else veil.setVisibility(View.GONE);
+        else if (shownPage != s.top()) { // a page that rested needs a moment to be drawn again
+            showVeil(true);
+            state(s.top()).veiled = true;
+            final WebView next = s.top();
+            next.postDelayed(new Runnable() {
+                @Override public void run() { lift(next); }
+            }, 40);
+        } else veil.setVisibility(View.GONE);
+        shownPage = s.top();
         if (browser.getVisibility() != View.VISIBLE) {
             browser.setAlpha(0);
             browser.setVisibility(View.VISIBLE);
@@ -722,7 +831,7 @@ public class MainActivity extends Activity {
         }
         button.post(new Runnable() {
             @Override public void run() {
-                if (browser.getVisibility() == View.VISIBLE && current != null && !state(current.top()).sheet) button.show();
+                if (browser.getVisibility() == View.VISIBLE && current != null && !state(current.top()).sheet) showDots();
             }
         });
     }
@@ -762,12 +871,28 @@ public class MainActivity extends Activity {
             return;
         }
         Session s = new Session();
-        WebView w = newPage();
+        WebView w = spare != null ? spare : newPage();
+        spare = null;
         s.pages.add(w);
         sessions.add(s);
         if (Library.isPerchance(url)) drape(w);
         w.loadUrl(url);
         showSession(s);
+    }
+
+    /** One empty page is made while nothing is happening, so the next one opens sooner. */
+    private final Runnable getReady = new Runnable() {
+        @Override public void run() {
+            if (spare != null || isDestroyed() || !front || sessions.size() >= MAX_OPEN) return;
+            spare = newPage();
+            spare.setVisibility(View.GONE);
+        }
+    };
+
+    /** The empty page has old settings once one changes. */
+    private void dropSpare() {
+        if (spare != null) destroy(spare);
+        spare = null;
     }
 
     private void closeSession(Session s) {
@@ -806,6 +931,7 @@ public class MainActivity extends Activity {
     }
 
     private void destroy(WebView w) {
+        if (w == linkPage) stopLink(null);
         pageHolder.removeView(w);
         w.stopLoading();
         w.destroy();
@@ -845,6 +971,8 @@ public class MainActivity extends Activity {
     private void goBack() {
         if (current.top().canGoBack()) {
             clearError(current.top());
+            android.webkit.WebBackForwardList l = current.top().copyBackForwardList();
+            if (l.getCurrentIndex() > 0) leaveFor(current.top(), l.getItemAtIndex(l.getCurrentIndex() - 1).getUrl());
             current.top().goBack();
         } else if (current.pages.size() > 1) {
             closeTopPage(current);
@@ -856,6 +984,7 @@ public class MainActivity extends Activity {
     private void reload() {
         if (current == null) return;
         clearError(current.top());
+        if (Library.isPerchance(current.top().getUrl()) && !state(current.top()).accountOnly) drape(current.top());
         current.top().reload();
     }
 
@@ -889,7 +1018,19 @@ public class MainActivity extends Activity {
     /** Works out what the buddy should be doing, and whether Android must keep the app running. */
     private void updateBuddy() {
         if (buddy == null || isDestroyed()) return;
+        updateOutside();
         WebView busy = pageThat(true), done = pageThat(false);
+        WebView served = busy == null ? agentPage() : null;
+        if (serving != (served != null)) {
+            if (served == null) {
+                serving = false;
+                if (busy == null) WorkService.end(this);
+            } else if (front || working) {
+                serving = true;
+                WorkService.serve(this, nameOf(served));
+                askForNotes();
+            }
+        }
         if (busy != null && !working && front) {
             working = true;
             WorkService.trail(this, "build began");
@@ -903,7 +1044,7 @@ public class MainActivity extends Activity {
         } else if (busy == null && working) {
             working = false;
             WorkService.trail(this, "build ended");
-            WorkService.end(this);
+            if (!serving) WorkService.end(this);
         }
         boolean browsing = browser.getVisibility() == View.VISIBLE && current != null && !current.pages.isEmpty();
         PageState top = browsing ? state(current.top()) : null;
@@ -938,6 +1079,109 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---- the buddy over other apps
+
+    private BuddyOutside outside;
+    /** Which build he was hidden for. */
+    private String outHidden = "";
+    /** When your own agent last asked for something, and when the link began. */
+    private long linkAt, linkBegan;
+
+    private boolean mayGoOutside() {
+        return settings.getBoolean("buddy", true) && settings.getBoolean("buddyOut", false) && android.provider.Settings.canDrawOverlays(this);
+    }
+
+    private static String clock(long ms) {
+        long s = Math.max(0, ms / 1000);
+        return (s >= 3600 ? s / 3600 + ":" + (s % 3600 < 600 ? "0" : "") : "") + s % 3600 / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
+    }
+
+    /** Which build or link he would be showing now. Empty: nothing going on. */
+    private String outsideFor() {
+        WebView w = pageThat(true) != null ? pageThat(true) : pageThat(false);
+        return w != null ? "build " + state(w).busySince : link != null ? "link " + linkBegan : "";
+    }
+
+    private String outsideWords() {
+        WebView busy = pageThat(true), done = pageThat(false);
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (busy != null) return (state(busy).doing.isEmpty() ? "Building" : state(busy).doing) + ", " + clock(now - state(busy).busySince);
+        if (done != null) return state(done).stopped ? "Stopped after " + clock(state(done).tookTime) : "Done in " + clock(state(done).tookTime) + ". Tap to see it";
+        if (link != null) return linkCalls == 0 ? "Waiting for your agent" : "Your agent: " + linkLast + ", " + clock(now - linkAt) + " ago";
+        return "";
+    }
+
+    private final Runnable outsideLater = new Runnable() {
+        @Override public void run() { updateOutside(); }
+    };
+
+    /** He's only out there while the app is out of sight and there's something to tell. */
+    private void updateOutside() {
+        if (isDestroyed()) return;
+        String what = front ? "" : outsideFor();
+        if (what.isEmpty() || what.equals(outHidden) || !mayGoOutside()) {
+            if (outside != null) outside.leave();
+            return;
+        }
+        if (outside == null) {
+            outside = new BuddyOutside(getApplicationContext(), settings, light ? 0xF2FFFFFF : 0xF20C0C0E, light ? 0xFFFFFFFF : 0xFF19181D, WHITE,
+                    colour(0xFF3A393F), TINT, new BuddyOutside.Host() {
+                @Override public String words() { return outsideWords(); }
+                @Override public void open() { comeBack(); }
+                @Override public void hide() {
+                    outHidden = outsideFor();
+                    outside.leave();
+                    toast("Hidden until the next build");
+                }
+            });
+        }
+        WebView done = pageThat(false);
+        boolean lately = android.os.SystemClock.elapsedRealtime() - linkAt < 20000;
+        outside.show(pageThat(true) != null ? BuddyArt.WORKING : done != null ? (state(done).stopped ? BuddyArt.STOPPED : BuddyArt.DONE)
+                : lately && linkCalls > 0 ? BuddyArt.WORKING : BuddyArt.IDLE);
+    }
+
+    /** Brings the app to the front, at the page it's about. */
+    private void comeBack() {
+        try {
+            getApplicationContext().startActivity(new Intent(this, MainActivity.class).putExtra("helper", true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        } catch (RuntimeException e) {
+            toast("Open Perchance Pocket to see it");
+        }
+    }
+
+    private void letBuddyOut() {
+        settings.edit().putBoolean("buddyOut", true).putBoolean("toldOut", true).apply();
+        if (android.provider.Settings.canDrawOverlays(this)) {
+            toast("He'll stay with you in other apps while something is building");
+            return;
+        }
+        askedOut = true;
+        toast("Allow \u201CDisplay over other apps\u201D for Perchance Pocket");
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException e) {
+            startOutside(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        }
+    }
+
+    private boolean askedOut;
+
+    /** Once, when you come back while something is still building: that's when he would have been useful. */
+    private void offerOutside() {
+        if (!settings.getBoolean("buddy", true) || settings.getBoolean("toldOut", false) || settings.getBoolean("buddyOut", false)) return;
+        settings.edit().putBoolean("toldOut", true).apply();
+        Sheet m = new Sheet("Should the buddy stay on your screen in other apps while he builds? Tap him there to see how it's going.");
+        m.row("Yes, let him out", new Runnable() {
+            @Override public void run() { letBuddyOut(); }
+        });
+        m.row("No", new Runnable() {
+            @Override public void run() { toast("You can change this in More options"); }
+        });
+        m.show();
+    }
+
     private void tapBuddy() {
         WebView busy = pageThat(true), done = pageThat(false);
         boolean browsing = browser.getVisibility() == View.VISIBLE && current != null && !current.pages.isEmpty();
@@ -952,9 +1196,11 @@ public class MainActivity extends Activity {
         WebView w = pageThat(true);
         boolean busy = w != null;
         if (w == null) w = pageThat(false);
+        boolean agent = w == null && linkPage != null;
+        if (agent) w = linkPage;
         Session s = w == null ? null : sessionOf(w);
         if (s == null) return;
-        String panel = busy || state(w).stopped ? "ai" : "preview";
+        String panel = busy || agent || state(w).stopped ? "ai" : "preview";
         showSession(s);
         if (isShown(w) && state(w).editing && !panel.equals(state(w).panel)) showPanel(panel);
     }
@@ -986,6 +1232,7 @@ public class MainActivity extends Activity {
         if (building || longestPause > 0) WorkService.trail(this, "came back after " + away / 1000 + " s, longest pause " + longestPause / 1000 + " s" + (building ? ", still building" : ""));
         leftAt = 0;
         if (longestPause > 20000) askToRunFreely(true);
+        else if (building && away > 4000) offerOutside();
     }
 
     private boolean runsFreely() {
@@ -1061,6 +1308,10 @@ public class MainActivity extends Activity {
         WebView w = pageThat(true);
         if (request != 2) return;
         notesOpen = false;
+        if (w == null && serving && front && agentPage() != null) { // now it can be seen
+            WorkService.serve(this, nameOf(agentPage()));
+            return;
+        }
         if (w != null && front) WorkService.begin(this, nameOf(w)); // now it can be seen
         if (!settings.getBoolean("toldFree", false) && (!runsFreely() || strictPhone())) {
             settings.edit().putBoolean("toldFree", true).apply();
@@ -1079,14 +1330,16 @@ public class MainActivity extends Activity {
         PageState st = state(w);
         panelBar.setVisibility(st.editing ? View.VISIBLE : View.GONE);
         for (int i = 0; i < panelBar.getChildCount(); i++) {
-            TextView t = (TextView) panelBar.getChildAt(i);
-            boolean ai = t.getTag().equals("ai");
-            t.setTextColor(t.getTag().equals(st.panel) || (ai && st.panel.equals("files")) ? TINT : colour(0xFF8C8C98));
-            if (t.getTag().equals("save")) {
-                t.setText(st.save);
-                if (!st.save.equals("Save")) t.setTextColor(TINT);
-            }
-            if (ai) t.setText(st.busy ? "Working\u2026" : "AI helper");
+            LinearLayout tab = (LinearLayout) panelBar.getChildAt(i);
+            android.widget.ImageView icon = (android.widget.ImageView) tab.getChildAt(0);
+            TextView t = (TextView) tab.getChildAt(1);
+            String panel = (String) tab.getTag();
+            boolean ai = panel.equals("ai"), save = panel.equals("save");
+            boolean on = panel.equals(st.panel) || (ai && st.panel.equals("files")) || (save && !st.save.equals("Save"));
+            t.setTextColor(on ? WHITE : GREY);
+            icon.setColorFilter(on ? TINT : GREY);
+            String words = save ? st.save : ai ? (st.busy ? "Working\u2026" : "AI helper") : PANELS[i][1];
+            if (!words.contentEquals(t.getText())) t.setText(words);
         }
     }
 
@@ -1103,6 +1356,12 @@ public class MainActivity extends Activity {
             toast("Added to favourites");
         }
         updateBar();
+    }
+
+    /** The floating dots, except on the forum, whose own bar has the app's menu in it. */
+    private void showDots() {
+        if (current != null && !current.pages.isEmpty() && state(current.top()).joined) button.setVisibility(View.GONE);
+        else button.show();
     }
 
     /** The app's menu. Perchance's own top-bar buttons for this page come first. */
@@ -1135,8 +1394,10 @@ public class MainActivity extends Activity {
             m.row(friendly(label), new Runnable() {
                 @Override public void run() {
                     // A fresh load straight into the editor is steadier than opening it over the page.
-                    if (label.equalsIgnoreCase("edit")) ask(w, "edit()", null);
-                    else tapOrMenu(w, label);
+                    if (label.equalsIgnoreCase("edit")) {
+                        drape(w);
+                        ask(w, "edit()", null);
+                    } else tapOrMenu(w, label);
                 }
             });
         }
@@ -1144,6 +1405,7 @@ public class MainActivity extends Activity {
             // Perchance's buttons weren't recognised here, so go the long way round.
             m.row("Edit with AI helper", new Runnable() {
                 @Override public void run() {
+                    drape(w);
                     w.loadUrl(Library.key(url) + "#edit");
                     w.postDelayed(new Runnable() {
                         @Override public void run() {
@@ -1178,7 +1440,10 @@ public class MainActivity extends Activity {
         m.pair("Favourites", new Runnable() {
             @Override public void run() { goHome("saved"); }
         }, "Forum", new Runnable() {
-            @Override public void run() { open("https://perchance.org/forum"); }
+            @Override public void run() {
+                if (state(w).joined) ask(w, "forumTop()", null); // already here, so back to its first page
+                else open("https://perchance.org/forum");
+            }
         });
         m.pair(settings.getBoolean("loggedIn", false) ? "Account" : "Log in", new Runnable() {
             @Override public void run() { openAccount(); }
@@ -1213,7 +1478,7 @@ public class MainActivity extends Activity {
     }
 
     private void showMore(final WebView w, final String url) {
-        Sheet m = new Sheet("More options, version " + Updater.installed(this));
+        Sheet m = new Sheet("More options, version " + Updater.installed(this) + " (" + Updater.code(this) + ")");
         if (url != null) {
             m.row("Share link", new Runnable() {
                 @Override public void run() {
@@ -1251,6 +1516,15 @@ public class MainActivity extends Activity {
                 goFullScreen();
             }
         });
+        final int space = settings.getInt("bottomSpace", 0);
+        m.row("Space at the bottom: " + (space == 1 ? "large" : space == 2 ? "none" : "normal"), new Runnable() {
+            @Override public void run() {
+                int next = (space + 1) % 3;
+                settings.edit().putInt("bottomSpace", next).apply();
+                root.requestApplyInsets();
+                toast(next == 1 ? "Large space at the bottom" : next == 2 ? "No space at the bottom" : "Normal space at the bottom");
+            }
+        });
         if (state(w).editing) {
             m.row("Show Perchance\u2019s full editor", new Runnable() {
                 @Override public void run() { showPanel("all"); }
@@ -1264,6 +1538,7 @@ public class MainActivity extends Activity {
         m.row(zoom ? "Turn off pinch to zoom" : "Allow pinch to zoom on pages", new Runnable() {
             @Override public void run() {
                 settings.edit().putBoolean("zoom", !zoom).apply();
+                dropSpare();
                 for (Session s : sessions) {
                     for (WebView p : s.pages) {
                         for (int i = 0; zoom && i < 20 && p.zoomOut(); i++) { } // back to normal size first
@@ -1280,6 +1555,15 @@ public class MainActivity extends Activity {
                 updateBuddy();
             }
         });
+        if (pal) {
+            final boolean out = mayGoOutside();
+            m.row(out ? "Keep the buddy inside the app" : "Let the buddy out over other apps", new Runnable() {
+                @Override public void run() {
+                    if (out) settings.edit().putBoolean("buddyOut", false).apply();
+                    else letBuddyOut();
+                }
+            });
+        }
         m.row(light ? "Dark mode" : "Light mode", new Runnable() {
             @Override public void run() { setLight(!light); }
         });
@@ -1287,6 +1571,7 @@ public class MainActivity extends Activity {
         m.row(skin ? "Use Perchance\u2019s original look" : "Use the app\u2019s look on Perchance\u2019s tools", new Runnable() {
             @Override public void run() {
                 settings.edit().putBoolean("skin", !skin).apply();
+                dropSpare();
                 for (Session s : sessions) {
                     for (WebView p : s.pages) ask(p, "skin(" + !skin + ")", null);
                 }
@@ -1296,6 +1581,7 @@ public class MainActivity extends Activity {
         m.row(onPage ? "Move floating buttons into the menu" : "Keep floating buttons on the page", new Runnable() {
             @Override public void run() {
                 settings.edit().putBoolean("pageButtons", !onPage).apply();
+                dropSpare();
                 for (Session s : sessions) {
                     for (WebView p : s.pages) ask(p, "floats(" + onPage + ")", null);
                 }
@@ -1305,9 +1591,18 @@ public class MainActivity extends Activity {
         m.row(barShown ? "Hide Perchance\u2019s own bar" : "Show Perchance\u2019s own bar", new Runnable() {
             @Override public void run() {
                 settings.edit().putBoolean("perchanceBar", !barShown).apply();
+                dropSpare();
                 for (Session s : sessions) {
                     for (WebView p : s.pages) ask(p, "bar(" + !barShown + ")", null);
                 }
+            }
+        });
+        m.row("What\u2019s new", new Runnable() {
+            @Override public void run() {
+                goHome("changes");
+                updater.check(new Updater.Answer() {
+                    @Override public void say(String text) { if (text.startsWith("Couldn't")) toast(text); }
+                }, false);
             }
         });
         m.row("Check for updates", new Runnable() {
@@ -1336,7 +1631,7 @@ public class MainActivity extends Activity {
                     Object info = WebView.class.getMethod("getCurrentWebViewPackage").invoke(null);
                     web = ((android.content.pm.PackageInfo) info).versionName;
                 } catch (Exception ignored) { }
-                StringBuilder b = new StringBuilder("Perchance Pocket " + Updater.installed(MainActivity.this) + ", Android ")
+                StringBuilder b = new StringBuilder("Perchance Pocket " + Updater.installed(MainActivity.this) + " (" + Updater.code(MainActivity.this) + "), Android ")
                         .append(Build.VERSION.RELEASE).append(", ").append(Build.MODEL)
                         .append(", web view ").append(web)
                         .append("\npage: ").append(Library.key(w.getUrl()))
@@ -1364,7 +1659,7 @@ public class MainActivity extends Activity {
         Sheet(String title) {
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
             list.setOrientation(LinearLayout.VERTICAL);
-            list.setPadding(0, dp(10), 0, dp(14));
+            list.setPadding(0, dp(10), 0, dp(14) + bottomRoom);
             TextView t = new TextView(MainActivity.this);
             t.setText(title);
             t.setTextColor(GREY);
@@ -1582,6 +1877,13 @@ public class MainActivity extends Activity {
                     if (sessionOf(w) == null || state(w).busy == on) return;
                     final PageState st = state(w);
                     st.busy = on;
+                    long clock = android.os.SystemClock.elapsedRealtime();
+                    if (on) {
+                        st.busySince = clock;
+                        st.doing = "";
+                    } else {
+                        st.tookTime = clock - st.busySince;
+                    }
                     if (on) st.stopped = false;
                     st.unseen = !on;
                     boolean here = isShown(w) && browser.getVisibility() == View.VISIBLE;
@@ -1591,7 +1893,7 @@ public class MainActivity extends Activity {
                         // Time for Perchance to store its draft, then the page rests like the others.
                         w.postDelayed(new Runnable() {
                             @Override public void run() {
-                                if (front || sessionOf(w) == null || st.busy) return;
+                                if (front || sessionOf(w) == null || st.busy || st.forAgent()) return;
                                 w.dispatchWindowVisibilityChanged(View.INVISIBLE);
                                 w.onPause();
                             }
@@ -1601,6 +1903,15 @@ public class MainActivity extends Activity {
                         st.unseen = false;
                     }
                     updateBuddy();
+                }
+            });
+        }
+        /** What the helper is doing right now, such as "Editing index.html". */
+        @JavascriptInterface public void doing(String token, final String words) {
+            if (!pageToken.equals(token) || words == null) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (sessionOf(w) != null) state(w).doing = words.length() > 60 ? words.substring(0, 60) : words;
                 }
             });
         }
@@ -1621,6 +1932,95 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+        // ---- use your own AI (assets/agent-ui.js)
+        @JavascriptInterface public void copy(String token, final String text) {
+            if (!pageToken.equals(token) || text == null) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        MainActivity.this.copy(text, "Copied");
+                    } catch (RuntimeException e) { // more than Android can pass between apps
+                        shareText(text, true);
+                    }
+                }
+            });
+        }
+        @JavascriptInterface public void share(String token, final String text) {
+            if (!pageToken.equals(token) || text == null) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() { shareText(text, false); }
+            });
+        }
+        /** Only when "Paste its answer" is tapped. */
+        @JavascriptInterface public void paste(String token) {
+            if (!pageToken.equals(token)) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (!isShown(w)) return;
+                    String text = "";
+                    ClipData c = ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).getPrimaryClip();
+                    if (c != null && c.getItemCount() > 0) {
+                        CharSequence s = c.getItemAt(0).coerceToText(MainActivity.this);
+                        if (s != null) text = s.toString();
+                    }
+                    ask(w, "pasted(" + JSONObject.quote(text) + ")", null);
+                }
+            });
+        }
+        @JavascriptInterface public void link(String token, final boolean on) {
+            if (!pageToken.equals(token)) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (sessionOf(w) == null) return;
+                    if (on) startLink(w); else stopLink(null);
+                }
+            });
+        }
+        @JavascriptInterface public void linkState(String token) {
+            if (!pageToken.equals(token)) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() { tellLink(w, null); }
+            });
+        }
+        /** One step of the folder sync. The answer goes back with its number. */
+        @JavascriptInterface public void folder(String token, final int n, final String op, final String path, final String text) {
+            if (!pageToken.equals(token)) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (sessionOf(w) == null) return;
+                    if (state(w).folder == null) state(w).folder = new FolderSync(MainActivity.this);
+                    if (op.equals("pick")) {
+                        if (!isShown(w)) return;
+                        folderFor = w;
+                        folderCall = n;
+                        try {
+                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), PICK_SYNC);
+                        } catch (ActivityNotFoundException e) {
+                            folderFor = null;
+                            folderSays(w, n, false, "\"No app on this phone can pick folders\"");
+                        }
+                        return;
+                    }
+                    if (op.equals("keep")) keepForAgent(w, LINK_MINUTES, true);
+                    if (op.equals("stop")) {
+                        state(w).folderUntil = 0;
+                        updateBuddy();
+                    }
+                    folderWork(w, n, op, path, text);
+                }
+            });
+        }
+        /** The page's answer to one of the agent's requests. */
+        @JavascriptInterface public void served(String token, int number, boolean ok, String answer) {
+            if (!pageToken.equals(token)) return;
+            Waiting q;
+            synchronized (waiting) { q = waiting.remove(number); }
+            if (q == null) return;
+            q.ok = ok;
+            q.answer = answer;
+            q.done.countDown();
         }
         /** The helper says its connection was lost. */
         @JavascriptInterface public void cut(String token, final String words) {
@@ -1674,6 +2074,25 @@ public class MainActivity extends Activity {
                 }
             });
         }
+        /** The forum's own bar: home, menu, or whether it holds the app's buttons now (joined, apart). */
+        @JavascriptInterface public void forum(String token, final String what) {
+            if (!saver.token.equals(token)) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (sessionOf(w) == null || !Library.key(w.getUrl()).equals("https://perchance.org/forum")) return;
+                    if (what.equals("joined") || what.equals("apart")) {
+                        state(w).joined = what.equals("joined");
+                        if (isShown(w) && browser.getVisibility() == View.VISIBLE && !state(w).sheet && fullscreenView == null) showDots();
+                    } else if (!isShown(w)) {
+                        return;
+                    } else if (what.equals("home")) {
+                        goHome("home");
+                    } else if (what.equals("menu")) {
+                        showMenu();
+                    }
+                }
+            });
+        }
         /** Sent once by a generator when you type in it. */
         @JavascriptInterface public void used(String token) {
             if (!saver.token.equals(token)) return;
@@ -1722,9 +2141,9 @@ public class MainActivity extends Activity {
                     }
                     if (what.equals("unsure")) toast("Perchance hasn't answered. Reload the page to see if you're logged in.");
                     if (isShown(w)) {
-                        uncover();
+                        uncoverWhenDrawn(w);
                         if (st.sheet) button.setVisibility(View.GONE);
-                        else if (browser.getVisibility() == View.VISIBLE) button.show();
+                        else if (browser.getVisibility() == View.VISIBLE) showDots();
                         updateBuddy();
                     }
                 }
@@ -1736,6 +2155,7 @@ public class MainActivity extends Activity {
                 @Override public void run() {
                     if (sessionOf(w) == null || state(w).editing == on) return;
                     state(w).editing = on;
+                    if (!on) endAgentLater(w);
                     if (isShown(w)) {
                         updateBar();
                         if (on) showPanel(state(w).panel);
@@ -1746,14 +2166,253 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---------------------------------------------------------------- your own agent
+
+    /** A request that waits for the page's answer. */
+    private static final class Waiting {
+        final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        volatile boolean ok;
+        volatile String answer;
+    }
+
+    private static final int LINK_MINUTES = 120;
+    private final java.util.HashMap<Integer, Waiting> waiting = new java.util.HashMap<Integer, Waiting>();
+    private final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+    private AgentLink link;
+    /** The page the link works on, and the page a folder is being picked for. */
+    private WebView linkPage, folderFor;
+    private int linkCalls;
+    private String linkLast = "";
+    /** The background service is running for your agent. */
+    private boolean serving;
+
+    private WebView agentPage() {
+        for (Session s : sessions) for (WebView w : s.pages) if (state(w).forAgent()) return w;
+        return null;
+    }
+
+    private final Runnable agentRest = new Runnable() {
+        @Override public void run() {
+            long now = android.os.SystemClock.elapsedRealtime();
+            for (Session s : sessions) {
+                for (WebView w : s.pages) {
+                    PageState st = state(w);
+                    if (st.folderUntil > 0 && st.folderUntil <= now) st.folderUntil = 0;
+                    if (st.linkUntil == 0 || st.linkUntil > now) continue;
+                    if (w == linkPage) stopLink("It turned itself off after two hours without requests.");
+                    st.linkUntil = 0;
+                }
+            }
+            settlePages();
+            updateBuddy();
+            if (agentPage() != null) root.postDelayed(this, 60000);
+        }
+    };
+
+    /** Keeps a page running in the background while your agent, in another app, works on it. */
+    private void keepForAgent(WebView w, int minutes, boolean forFolder) {
+        boolean first = agentPage() == null;
+        long until = android.os.SystemClock.elapsedRealtime() + minutes * 60000L;
+        if (forFolder) state(w).folderUntil = until;
+        else state(w).linkUntil = until;
+        WorkService.renew();
+        if (!first) return;
+        root.removeCallbacks(agentRest);
+        root.postDelayed(agentRest, 60000);
+        updateBuddy();
+    }
+
+    /** The link and the folder end with the editor. Not at once, because a reload passes through here too. */
+    private void endAgentLater(final WebView w) {
+        if (!state(w).forAgent()) return;
+        w.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (sessionOf(w) == null || state(w).editing || !state(w).forAgent()) return;
+                if (w == linkPage) stopLink(null);
+                state(w).linkUntil = state(w).folderUntil = 0;
+                settlePages();
+                updateBuddy();
+            }
+        }, 15000);
+    }
+
+    private void startLink(final WebView w) {
+        if (link != null && linkPage == w) {
+            tellLink(w, null);
+            return;
+        }
+        stopLink(null);
+        String key = settings.getString("agentKey", "");
+        if (key.isEmpty()) {
+            byte[] b = new byte[24];
+            new java.security.SecureRandom().nextBytes(b);
+            key = android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+            settings.edit().putString("agentKey", key).apply();
+        }
+        AgentLink l = new AgentLink(new AgentLink.Host() {
+            @Override public String run(String tool, JSONObject args) throws Exception { return askPage(w, tool, args); }
+            @Override public void used(final String tool) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (linkPage != w || sessionOf(w) == null) return;
+                        linkCalls++;
+                        linkAt = android.os.SystemClock.elapsedRealtime();
+                        updateOutside();
+                        root.removeCallbacks(outsideLater);
+                        root.postDelayed(outsideLater, 21000);
+                        linkLast = tool.isEmpty() ? "list of tools" : tool;
+                        keepForAgent(w, LINK_MINUTES, false);
+                        tellLink(w, null);
+                    }
+                });
+            }
+        }, key);
+        try {
+            l.start();
+        } catch (java.io.IOException e) {
+            tellLink(w, "The link couldn't start: " + e.getMessage());
+            return;
+        }
+        link = l;
+        linkPage = w;
+        linkCalls = 0;
+        linkLast = "";
+        linkBegan = android.os.SystemClock.elapsedRealtime();
+        keepForAgent(w, LINK_MINUTES, false);
+        tellLink(w, null);
+    }
+
+    private void stopLink(String why) {
+        if (link == null) return;
+        link.stop();
+        link = null;
+        WebView w = linkPage;
+        linkPage = null;
+        synchronized (waiting) {
+            for (Waiting q : waiting.values()) {
+                q.answer = "The link was turned off in Perchance Pocket";
+                q.done.countDown();
+            }
+            waiting.clear();
+        }
+        if (w == null || sessionOf(w) == null) return;
+        state(w).linkUntil = 0;
+        tellLink(w, why);
+        if (!front && !state(w).busy && !state(w).forAgent()) w.dispatchWindowVisibilityChanged(View.INVISIBLE);
+        settlePages();
+        updateBuddy();
+    }
+
+    private void tellLink(WebView w, String why) {
+        if (sessionOf(w) == null) return;
+        try {
+            JSONObject o = new JSONObject().put("on", link != null && linkPage == w);
+            if (why != null) o.put("why", why);
+            else if (link != null && linkPage != w) o.put("why", "It's on for another open page. Turning it on here moves it.");
+            if (link != null && linkPage == w) {
+                o.put("calls", linkCalls).put("last", linkLast).put("how", link.instructions(nameOf(w))).put("mcp", link.setup());
+            }
+            ask(w, "linked(" + o + ")", null);
+        } catch (JSONException ignored) { }
+    }
+
+    /** Called by the link, away from the main thread. Waits for the page. */
+    private String askPage(final WebView w, final String tool, final JSONObject args) throws Exception {
+        final int n = asked.incrementAndGet();
+        Waiting q = new Waiting();
+        synchronized (waiting) { waiting.put(n, q); }
+        final String call = "serve(" + n + "," + JSONObject.quote(tool) + "," + args.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + ")";
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (sessionOf(w) == null || linkPage != w) { // closed or moved in the meantime
+                    Waiting q;
+                    synchronized (waiting) { q = waiting.remove(n); }
+                    if (q == null) return;
+                    q.answer = "The page is no longer open in Perchance Pocket";
+                    q.done.countDown();
+                    return;
+                }
+                ask(w, call, new ValueCallback<Object>() {
+                    @Override public void onReceiveValue(Object ok) {
+                        if (Boolean.TRUE.equals(ok)) return;
+                        Waiting q;
+                        synchronized (waiting) { q = waiting.remove(n); }
+                        if (q == null) return;
+                        q.answer = "The page is still loading. Try again in a few seconds.";
+                        q.done.countDown();
+                    }
+                });
+            }
+        });
+        boolean came = q.done.await(110, java.util.concurrent.TimeUnit.SECONDS);
+        synchronized (waiting) { waiting.remove(n); }
+        if (!came) throw new java.io.IOException("No answer from the page after 110 seconds. It may still be working on it.");
+        if (!q.ok) throw new java.io.IOException(q.answer);
+        return q.answer;
+    }
+
+    // the app's own folder sync
+    private int folderCall;
+    private final java.util.concurrent.ExecutorService folderThread = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    private void folderSays(final WebView w, final int n, final boolean ok, final String json) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (sessionOf(w) != null) ask(w, "foldered(" + n + "," + ok + "," + json + ")", null);
+            }
+        });
+    }
+
+    private void folderWork(final WebView w, final int n, final String op, final String path, final String text) {
+        if (op.equals("again")) keepForAgent(w, LINK_MINUTES, true);
+        // Each page has its own folder, named after its address.
+        String name = Uri.parse(w.getUrl() == null ? "" : w.getUrl()).getLastPathSegment();
+        name = name == null ? "" : name.replaceAll("[^A-Za-z0-9_-]", "");
+        final FolderSync folder = state(w).folder;
+        final String page = name.isEmpty() ? "page" : name.matches("[A-Za-z0-9].*") ? name : "page" + name;
+        folderThread.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    String out = "true";
+                    if (op.equals("again")) out = folder.open(page).toString();
+                    else if (op.equals("list")) out = folder.list().toString();
+                    else if (op.equals("read")) out = JSONObject.quote(folder.read(path));
+                    else if (op.equals("write")) folder.write(path, text);
+                    else if (op.equals("last")) out = JSONObject.quote(folder.last());
+                    folderSays(w, n, true, out);
+                } catch (Exception e) {
+                    folderSays(w, n, false, JSONObject.quote(e.getMessage() == null ? "The folder didn't answer" : e.getMessage()));
+                }
+            }
+        });
+    }
+
+    /** Long text goes as a file, because most apps can't take it otherwise. */
+    private void shareText(final String text, boolean tooLong) {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain");
+        if (text.length() <= 90000 && !tooLong) {
+            i.putExtra(Intent.EXTRA_TEXT, text);
+        } else {
+            Uri file = saver.textFile("perchance-page.txt", text);
+            if (file == null) {
+                toast("Couldn't make a file of your code");
+                return;
+            }
+            i.putExtra(Intent.EXTRA_STREAM, file).putExtra(Intent.EXTRA_TEXT, "Please do what the attached file asks.")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).setClipData(ClipData.newRawUri("", file));
+            toast(tooLong ? "Too long to copy, so share it as a file" : "It's long, so it goes as a file");
+        }
+        startOutside(Intent.createChooser(i, "Give it to your AI app"));
+    }
+
     // ---------------------------------------------------------------- web pages
 
-    /** A page whose helper is building isn't told when the app goes out of sight, or it would slow right down. */
+    /** A page whose helper is building, or that your own agent works on, isn't told when the app goes out of sight, or it would slow right down. */
     private static final class PageView extends WebView {
         PageView(Context c) { super(c); }
         @Override protected void onWindowVisibilityChanged(int v) {
             PageState st = (PageState) getTag();
-            super.onWindowVisibilityChanged(st != null && st.busy ? View.VISIBLE : v);
+            super.onWindowVisibilityChanged(st != null && (st.busy || st.forAgent()) ? View.VISIBLE : v);
         }
     }
 
@@ -1822,7 +2481,9 @@ public class MainActivity extends Activity {
     private final class PageClient extends WebViewClient {
         // Android 7+ calls this one. It isn't in the API 23 stubs, hence no @Override.
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-            return handleLink(v, r.getUrl().toString(), r.isForMainFrame(), r.hasGesture());
+            boolean ours = handleLink(v, r.getUrl().toString(), r.isForMainFrame(), r.hasGesture());
+            if (!ours && r.isForMainFrame()) leaveFor(v, r.getUrl().toString());
+            return ours;
         }
         @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
             state(v).url = url;
@@ -1833,6 +2494,7 @@ public class MainActivity extends Activity {
             state(v).muted = false;
             state(v).errors.clear();
             state(v).editing = false;
+            endAgentLater(v);
             state(v).sheet = false;
             state(v).busy = false;
             state(v).save = "Save";
@@ -1849,11 +2511,12 @@ public class MainActivity extends Activity {
                 }
             }
             state(v).floats = new JSONArray();
+            state(v).joined = false;
             if (Library.isPerchance(url) && !state(v).accountOnly) drape(v);
             else lift(v);
             if (isShown(v)) {
                 // An account window hides the menu button, so bring it back on the next page.
-                if (!state(v).accountOnly && browser.getVisibility() == View.VISIBLE) button.show();
+                if (!state(v).accountOnly && browser.getVisibility() == View.VISIBLE) showDots();
                 clearError(v);
                 updateBar();
             } else {
@@ -1980,6 +2643,18 @@ public class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = cb;
+            if (p.getMode() == 2 && state(v).editing) { // MODE_OPEN_FOLDER: Perchance's folder sync
+                try {
+                    folderFor = v;
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), PICK_FOLDER);
+                } catch (ActivityNotFoundException e) {
+                    fileCallback = null;
+                    toast("No app on this phone can pick folders");
+                    return false;
+                }
+                return true;
+            }
             Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
             List<String> types = new ArrayList<String>();
             boolean onlyMime = true;
@@ -2036,7 +2711,7 @@ public class MainActivity extends Activity {
     }
 
     /** A page's message box, without the long web address Android normally puts in it. */
-    private boolean say(WebView from, String message, String value, final JsResult r, boolean canCancel) {
+    private boolean say(final WebView from, String message, String value, final JsResult r, boolean canCancel) {
         if (isFinishing()) return false;
         final android.widget.EditText box = value == null ? null : new android.widget.EditText(this);
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this).setMessage(message);
@@ -2056,9 +2731,10 @@ public class MainActivity extends Activity {
         });
         if (canCancel) {
             b.setNegativeButton("Cancel", new android.content.DialogInterface.OnClickListener() {
-                @Override public void onClick(android.content.DialogInterface d, int which) { r.cancel(); }
+                @Override public void onClick(android.content.DialogInterface d, int which) { d.cancel(); }
             });
         }
+        final boolean leaving = message.startsWith("Leave this page?");
         final PageState st = state(from);
         long now = System.currentTimeMillis();
         st.messages = now - st.messageAt < 20000 ? st.messages + 1 : 1;
@@ -2072,7 +2748,10 @@ public class MainActivity extends Activity {
             });
         }
         b.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
-            @Override public void onCancel(android.content.DialogInterface d) { r.cancel(); }
+            @Override public void onCancel(android.content.DialogInterface d) {
+                r.cancel();
+                if (leaving) lift(from); // you stay, so the page shows again
+            }
         });
         uncover();
         android.app.AlertDialog d = b.create();
@@ -2091,15 +2770,42 @@ public class MainActivity extends Activity {
         WebChromeClient.CustomViewCallback cb = fullscreenCallback;
         fullscreenCallback = null;
         goFullScreen();
-        if (browser.getVisibility() == View.VISIBLE) button.show();
+        if (browser.getVisibility() == View.VISIBLE) showDots();
         updateBuddy();
         if (cb != null) cb.onCustomViewHidden();
     }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
-        if (request != PICK_FILE || fileCallback == null) return;
+        if (request == PICK_SYNC) {
+            WebView w = folderFor;
+            int n = folderCall;
+            folderFor = null;
+            if (w == null || sessionOf(w) == null) return;
+            if (result != RESULT_OK || data == null || data.getData() == null) {
+                folderSays(w, n, true, "null");
+                return;
+            }
+            state(w).folder.picked(data.getData());
+            folderWork(w, n, "again", "", "");
+            return;
+        }
+        if (request != PICK_FILE && request != PICK_FOLDER || fileCallback == null) return;
         Uri[] picked = null;
+        if (request == PICK_FOLDER) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                picked = new Uri[] {data.getData()};
+                try { // so Perchance can still use it after the app restarts
+                    getContentResolver().takePersistableUriPermission(data.getData(), data.getFlags()
+                            & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+                } catch (SecurityException ignored) { }
+                if (folderFor != null && sessionOf(folderFor) != null) keepForAgent(folderFor, LINK_MINUTES, true);
+            }
+            folderFor = null;
+            fileCallback.onReceiveValue(picked);
+            fileCallback = null;
+            return;
+        }
         if (result == RESULT_OK && data != null) {
             ClipData clip = data.getClipData();
             if (clip != null && clip.getItemCount() > 0) {
@@ -2243,6 +2949,8 @@ public class MainActivity extends Activity {
             o.put("open", openNow);
             o.put("light", light);
             o.put("update", updater.card());
+            o.put("installed", Updater.installed(this));
+            o.put("log", updater.log());
             o.put("loggedIn", settings.getBoolean("loggedIn", false));
             o.put("favourites", library.list(Library.FAVOURITES));
             o.put("recents", library.list(Library.RECENTS));
@@ -2252,6 +2960,12 @@ public class MainActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- housekeeping
+
+    /** Android is short of memory: give back what isn't in use. */
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_BACKGROUND || level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) dropSpare();
+    }
 
     private boolean restartAfterCrash() {
         WorkService.trail(this, "the web page process ended" + (front ? "" : " while you were away"));
@@ -2276,24 +2990,40 @@ public class MainActivity extends Activity {
         WorkService.clear(this);
         settlePages();
         updateBuddy();
+        if (askedOut) { // back from Android's permission screen
+            askedOut = false;
+            boolean yes = android.provider.Settings.canDrawOverlays(this);
+            if (!yes) settings.edit().putBoolean("buddyOut", false).apply();
+            toast(!yes ? "Without that permission he stays in the app" : strictPhone()
+                    ? "He's allowed out. If tapping him doesn't open the app, also allow \u201COpen new windows while running in the background\u201D"
+                    : "He'll stay with you in other apps while something is building");
+        }
     }
 
     @Override protected void onStop() {
         front = false;
         leaving();
         settlePages(); // only a page whose helper is building stays awake
+        updateOutside();
         CookieManager.getInstance().flush();
         super.onStop();
     }
 
     @Override protected void onDestroy() {
         root.removeCallbacks(beat);
-        if (working) WorkService.end(this);
-        working = false;
+        if (outside != null) outside.leave();
+        stopLink(null);
+        root.removeCallbacks(agentRest);
+        root.removeCallbacks(outsideLater);
+        folderThread.shutdown();
+        if (working || serving) WorkService.end(this);
+        working = serving = false;
         buddy = null;
         while (!sessions.isEmpty()) closeSession(sessions.get(0));
         for (WebView w : leaving) destroy(w);
         leaving.clear();
+        home.removeCallbacks(getReady);
+        dropSpare();
         voice.shutdown();
         root.removeView(home);
         home.destroy();

@@ -11,6 +11,18 @@
   var bar = null, left = null, how = 'not found', tool = null, toolHow = '', toolTaps = 0, toolAt = 0, covered = null;
   var want = null, shown = null, wasEditing = null, queued = false;
 
+  /* Perchance's page stays see-through until it has the app's look, so not even its first picture shows. */
+  var curtain = null;
+  function draw(on) {
+    if (on && !curtain && P && P.ready) try {
+      curtain = new CSSStyleSheet(); curtain.replaceSync('html{background:#0C0C0E!important}body{opacity:0!important}');
+      document.adoptedStyleSheets = document.adoptedStyleSheets.concat(curtain);
+      setTimeout(function () { draw(false); }, 7000);
+    } catch (e) { curtain = null; }
+    if (!on && curtain) { var c = curtain; curtain = null; document.adoptedStyleSheets = document.adoptedStyleSheets.filter(function (x) { return x !== c; }); }
+  }
+  draw(true);
+
   /* ---- shadow DOM aware helpers ---- */
   var closed = new WeakMap(), watched = new WeakSet(), attach = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function () {
@@ -25,11 +37,19 @@
   function walk(e, fn) {
     if (/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(e.tagName)) return false;
     if (fn(e)) return true;
+    if (e.id === 'aiAgentMsgsEl' || (e.classList && e.classList.contains('cm-scroller'))) return false; /* the chat and the code: thousands of pieces, and nothing to find */
     var s = shadow(e);
     if (s && !watched.has(s)) { watched.add(s); observer.observe(s, { childList: true, subtree: true }); }
     return kids(e).some(function (k) { return walk(k, fn); });
   }
-  function all(test) { var out = []; if (document.body) walk(document.body, function (e) { if (test(e)) out.push(e); }); return out; }
+  /* Everything on the page, listed once per round of work instead of once per question. */
+  var listed = null;
+  function all(test) {
+    var l = listed;
+    if (!l) { l = []; if (document.body) walk(document.body, function (e) { l.push(e); }); if (listing) listed = l; }
+    return l.filter(function (e) { return e.isConnected && test(e); });
+  }
+  var listing = false;
   function common(a, b) { while (a && !has(a, b)) a = up(a); return a; }
   function box(e) { return e.getBoundingClientRect(); }
 
@@ -280,6 +300,7 @@
     /* Saving while logged out opens the login form. */
     if (kind !== 'login' && kind !== 'account' && /sign ?up|log ?in/i.test(text(el))) walk(el, function (e) { if (e.tagName === 'INPUT' && e.type === 'password') { kind = 'login'; return true; } return false; });
     sheet = { kind: kind, el: el, before: before };
+    backdrop();
     if (sheetWatch) sheetWatch.disconnect();
     sheetWatch = new MutationObserver(function () { /* a change of page inside the window */
       if (!sheet || sheet.el !== el || document.getElementById('pp-list') && !el.contains(document.activeElement) && ACCOUNT.kind(el)[0] === 'generators') return;
@@ -316,6 +337,29 @@
     }
     if (!w.isConnected) document.documentElement.appendChild(w);
   }
+  /* A solid layer between Perchance's page and its login and account windows, so the page can't show
+     through while one window makes way for the next. A page opened only for them keeps it all along,
+     also after Perchance reloads it. */
+  var layer = null, idle = 0;
+  function backdrop() {
+    var busy = !!hold || (!!sheet && /^(login|account)$/.test(sheet.kind));
+    if (busy || !only) idle = 0; else if (!idle) idle = Date.now();
+    var on = busy || (only && Date.now() - idle < 25000);
+    if (on && !(layer && layer.isConnected)) {
+      layer = document.createElement('div'); layer.id = 'pp-back';
+      layer.style.cssText = 'position:fixed;inset:0;z-index:2147482400;background:#0C0C0E';
+      document.documentElement.appendChild(layer);
+    } else if (!on && layer) { layer.remove(); layer = null; }
+    if (on && document.body) showCheck(); /* the "are you a person" box always stays in reach */
+  }
+  function early() {
+    if (memory('ppOnly') !== '1') return;
+    if (/^\/welcome\/?$/.test(location.pathname)) {
+      only = true;
+      if (document.documentElement) backdrop();
+      else new MutationObserver(function (l, me) { if (document.documentElement) { me.disconnect(); backdrop(); } }).observe(document, { childList: true });
+    } else memory('ppOnly', null);
+  }
   function bare() { var w = document.getElementById('pp-wait'); if (w) w.remove(); }
   function isCheck(e) {
     if (/turnstile|cf-chl/i.test(e.id + ' ' + (typeof e.className === 'string' ? e.className : ''))) return true;
@@ -349,6 +393,7 @@
   }
   function stay(s) {
     hold = { kind: s.kind, el: s.el, before: s.before || new Set(), at: Date.now() };
+    backdrop();
     waitWords();
     if (P) P.sheet(T, 'busy');
     hold.timer = setInterval(step, 250);
@@ -495,6 +540,8 @@
   /* justAccount: this page was only opened for its login or account window. */
   function account(justAccount) {
     only = !!justAccount;
+    memory('ppOnly', only ? '1' : null);
+    backdrop();
     if (only) cover('One moment\u2026');
     if (Element.prototype.attachShadow !== attach) Element.prototype.attachShadow = attach; /* leave the page's human check a plain browser */
     var names = items().map(function (i) { return i.label.toLowerCase(); });
@@ -748,6 +795,7 @@
   }
 /*%AI%*/
 /*%CODE%*/
+/*%AGENT%*/
   var panelled = [];
   function clear() {
     panelled.forEach(restore); panelled = [];
@@ -857,6 +905,7 @@
     var mine = (want === 'code' || want === 'html') && CODE.can(want), part = want === 'ai' || mine ? 'preview' : want;
     if (want === 'ai') AI.open(shown ? shown.space : 0); else AI.close();
     if (!mine) CODE.close();
+    if (want !== 'ai') AGENT.close();
     if (part) lay(part);
     if (mine) { CODE.open(want, shown ? shown.space : 0); wait(''); AI.strip(); return; }
     if (part && part !== 'files' && want !== 'ai' && (!shown || shown.name !== part)) {
@@ -913,10 +962,14 @@
   function tick() {
     queued = false;
     if (!document.body) return;
+    listing = true; listed = null;
+    try { round(); } finally { listing = false; listed = null; }
+  }
+  function round() {
     var editing = /^#edit/.test(location.hash) || !!helperBox();
     if (editing !== wasEditing) {
       wasEditing = editing;
-      if (!editing) { want = null; ready = false; began = helped = 0; wait(''); clear(); AI.close(); CODE.close(); memory('ppPlain', null); memory('ppTries', null); }
+      if (!editing) { want = null; ready = false; began = helped = 0; wait(''); clear(); AI.close(); CODE.close(); AGENT.close(); memory('ppPlain', null); memory('ppTries', null); }
       else if (plain) { want = null; if (P) P.panel(T, 'all'); }
       else if (!want) want = 'ai';
       if (P) P.editing(T, editing);
@@ -925,7 +978,7 @@
     findBar();
     if (!editing) findTool();
     if (!editing || ready) apply();
-    if (editing) { if (want) applyPanel(); if (ready && want) strays(); } else blend();
+    if (editing) { if (want) applyPanel(); if (ready && want) { strays(); AGENT.resume(); } } else blend();
     if (sheet && !paint()) shut(sheet && sheet.leaving);
     settled(editing);
   }
@@ -938,6 +991,7 @@
       gen ? (!hide || (bar && getComputedStyle(bar).display === 'none') || (tool && toolTaps > 1) || Date.now() - bornAt > 3000 ? 'page' : '') : document.readyState === 'complete' && Date.now() - bornAt > 500 ? 'all' : '';
     if (!is || is === saidReady) return;
     saidReady = is;
+    draw(false);
     requestAnimationFrame(function () { P.ready(T, is); });
   }
   /* What the page inside says about its look, for the problem report. */
@@ -945,10 +999,11 @@
   window.addEventListener('message', function (e) {
     if (e.data && typeof e.data.ppSays === 'string' && /^https:\/\/[0-9a-f]{12,}\.perchance\.org$/.test(e.origin)) says = e.data.ppSays.slice(0, 120);
   });
-  function queue() { if (!queued) { queued = true; setTimeout(tick, wasEditing ? 220 : 60); } }
+  var changed = true, turn = 0;
+  function queue() { changed = true; if (!queued) { queued = true; setTimeout(tick, wasEditing ? 220 : 60); } }
   var observer = new MutationObserver(function (list) {
     /* changes to the app's own screens don't count */
-    if (list.some(function (r) { var t = r.target; return !(t.closest && t.closest('[id^=pp-]')); })) queue();
+    if (list.some(function (r) { var t = r.target; return !(t.closest && t.closest('[id^=pp-],.cm-editor,#aiAgentMsgsEl')); })) queue();
   });
   observer.observe(document, { childList: true, subtree: true });
   window.addEventListener('hashchange', queue);
@@ -956,11 +1011,14 @@
   window.addEventListener('resize', function (e) { if (!e.isTrusted) return; uncover(); queue(); });
   setInterval(function () {
     if (document.hidden && !wasEditing) { tellLogin(); return; } /* another page is in front */
-    tick(); tellLogin();
+    /* Once a page has settled, a full look every time isn't needed unless something changed. */
+    if (changed || Date.now() - bornAt < 15000 || ++turn % 3 === 0) { changed = false; tick(); }
+    tellLogin();
     if (wasEditing && !plain) { AI.sync(); if (!hold) showCheck(); }
     if (P && wasEditing !== null) P.editing(T, wasEditing); /* said again, in case the app missed it while the page was loading */
   }, 1500); /* in case Perchance redraws its bar */
-  setInterval(function () { if (sheet && !paint()) shut(sheet && sheet.leaving); if (sheet) showCheck(); }, 350);
+  setInterval(function () { if (sheet && !paint()) shut(sheet && sheet.leaving); if (sheet) showCheck(); backdrop(); }, 350);
+  early();
   queue();
 
   /* A plain outline of the outer page, for working out why something isn't recognised. */
@@ -974,7 +1032,7 @@
         ' [' + [r.left, r.top, r.width, r.height].map(Math.round) + '] ' + c.display + '/' + c.position + (shadow(e) ? ' SHADOW' : '') + (own(e, true) ? ' "' + own(e, true).slice(0, 18) + '"' : ''));
       kids(e).forEach(function (k) { go(k, d + 1); });
     })(document.body, 0);
-    return 'bar: ' + how + (bar ? ' ' + bar.tagName + ' ' + getComputedStyle(bar).display : '') + ', stretched: ' + !!covered + ', tool button: ' + (tool ? toolHow + (tool.isConnected ? ' ' + getComputedStyle(tool).display : ' gone') : 'none') + ', taps: ' + toolTaps + ', look: ' + (says || 'own') + ', hide: ' + hide + ', editor: ' + wasEditing + ', panel: ' + want + '/' + (shown ? shown.name : 'none') + ', AI helper: ' + AI.status() + ', ' + CODE.status() + ', save button: ' + (saveItem() || { label: 'none' }).label + ', ready: ' + ready + ', plain: ' + plain + ', tries: ' + (memory('ppTries') || stalled) + ', loaded: ' + document.readyState +
+    return 'bar: ' + how + (bar ? ' ' + bar.tagName + ' ' + getComputedStyle(bar).display : '') + ', stretched: ' + !!covered + ', tool button: ' + (tool ? toolHow + (tool.isConnected ? ' ' + getComputedStyle(tool).display : ' gone') : 'none') + ', taps: ' + toolTaps + ', look: ' + (says || 'own') + ', hide: ' + hide + ', editor: ' + wasEditing + ', panel: ' + want + '/' + (shown ? shown.name : 'none') + ', AI helper: ' + AI.status() + ', ' + CODE.status() + ', agent tools: ' + (AGENT.can() ? 'yes' : 'no') + ', connect button: ' + (AI.agentButton() ? 'yes' : 'no') + ', folder picker: ' + (typeof window.showDirectoryPicker === 'function' ? 'yes' : 'no') + ', folder sync: ' + AGENT.folder() + ', save button: ' + (saveItem() || { label: 'none' }).label + ', ready: ' + ready + ', plain: ' + plain + ', tries: ' + (memory('ppTries') || stalled) + ', loaded: ' + document.readyState +
       '\npanes: ' + all(function (e) { return e.matches('.cm-editor,.CodeMirror,.ace_editor,.monaco-editor') || (e.tagName === 'TEXTAREA') || e.tagName === 'IFRAME'; }).map(function (e) {
         var r = box(e);
         return e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + ' [' + [r.left, r.top, r.width, r.height].map(Math.round) + '] ' + getComputedStyle(e).visibility + (e.tagName === 'IFRAME' ? ' ' + e.src.slice(0, 60) + (isTestBox(e) ? ' (test box)' : '') : ' lines ' + e.querySelectorAll('.cm-line,.CodeMirror-line').length);
@@ -990,16 +1048,21 @@
     sheetBack: function () { return (!!sheet && sheet.kind === 'account' && ACCOUNT.back(sheet.el)) || closeSheet(); },
     float: function (i) { return tellPage({ ppFloat: i }); },
     floats: function (on) { return tellPage({ ppFloats: on }); },
+    forumTop: function () { return tellPage({ ppForum: true }); },
     bar: showBar,
     report: report,
     loggedIn: loginState,
-    edit: function () { memory('ppPlain', null); memory('ppTries', null); location.replace(location.pathname + location.search + '#edit'); location.reload(); return true; },
+    edit: function () { memory('ppPlain', null); memory('ppTries', null); draw(true); location.replace(location.pathname + location.search + '#edit'); location.reload(); return true; },
     skin: function (on) { return tellPage({ ppSkin: on }); },
     saveBlob: function (url) { return tellPage({ ppSave: url }); },
     save: save,
     refresh: function () { var b = all(function (e) { return e.tagName === 'BUTTON' && /^reload$/i.test(clean(text(e)).replace(/^[^a-z]+/i, '')); })[0]; if (b) b.click(); return !!b; },
     helperBack: AI.back,
-    panel: function (name) { if (plain && name !== 'all') { plain = false; memory('ppPlain', null); ready = false; began = 0; } if (plain) return true; want = name === 'all' ? null : name; if (!want) { wait(''); clear(); AI.close(); CODE.close(); } else applyPanel(); return !want || want === 'ai' || !!shown; },
+    pasted: AGENT.pasted,
+    linked: AGENT.linked,
+    foldered: AGENT.foldered,
+    serve: AGENT.serve,
+    panel: function (name) { AGENT.close(); if (plain && name !== 'all') { plain = false; memory('ppPlain', null); ready = false; began = 0; } if (plain) return true; want = name === 'all' ? null : name; if (!want) { wait(''); clear(); AI.close(); CODE.close(); AGENT.close(); } else applyPanel(); return !want || want === 'ai' || !!shown; },
     showing: function () { return !want || want === 'ai' || !!shown || !ready; }
   };
 })();

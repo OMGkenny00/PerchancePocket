@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="preconnect" href="https://perchance.org">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Perchance Pocket</title>
@@ -67,15 +68,46 @@ section{margin-top:26px}
 .go span,.meta{display:block;font:12px/1.5 var(--mono);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .x{width:48px;height:54px;display:grid;place-items:center;color:var(--soft);flex:none}
 .x svg{width:16px}
-.up{padding:16px;background:rgba(95,98,241,.09);border:1px solid rgba(95,98,241,.65);border-radius:12px}
-.up b{display:block;font-size:17px;font-weight:500}
-.up p{margin:6px 0 0;font-size:14px;color:var(--soft);white-space:pre-line}
-.up p:empty{display:none}
-#upBad{color:#FF9B8F}
-.up .acts{display:flex;gap:10px;margin-top:14px}
-.up .acts button{flex:1;height:46px;border:1px solid #3A393F;border-radius:10px;text-align:center}
-.up .acts .main{background:var(--accent);border-color:var(--accent);color:#FFF}
-.up .acts button:disabled{opacity:.6}
+.up{background:var(--panel);border:1px solid rgba(95,98,241,.65);border-radius:12px;overflow:hidden}
+.up .head{justify-content:flex-start;gap:14px;margin:0;padding:16px 16px 0}
+.up .head svg{width:26px;height:26px;flex:none;color:var(--tint)}
+.up b{display:block;font-size:17px;font-weight:500;line-height:1.3}
+.up .head span{display:block;font-size:13px;color:var(--soft)}
+.up ul{padding:12px 16px 0 38px}
+.up ul:empty{display:none}
+.up li{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.upBad{margin:12px 16px 0;font-size:14px;color:#FF9B8F}
+.upBad:empty{display:none}
+.all{display:flex;align-items:center;justify-content:space-between;width:100%;height:48px;margin-top:12px;padding:0 14px 0 56px;border-top:1px solid var(--line);font-size:15px;color:var(--tint)}
+.all svg{width:18px;height:18px;transform:rotate(90deg)}
+.bar{height:3px;margin:14px 16px 0;border-radius:2px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.ver ul,.up ul{margin:0;list-style:none}
+.ver ul{padding:0}
+.ver li,.up li{position:relative;font-size:15px;line-height:1.4;color:#C9C9D0}
+.ver li+li{margin-top:10px}.up li+li{margin-top:6px}
+.ver li,.up li{padding-left:18px}
+.ver li:before,.up li:before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--tint)}
+.acts2{display:flex;gap:10px;padding:14px 16px 16px;border-top:1px solid var(--line)}
+.acts2 button{flex:1;height:46px;border:1px solid #3A393F;border-radius:10px;text-align:center}
+.acts2 .main{background:var(--accent);border-color:var(--accent);color:#FFF}
+.acts2 button:disabled{opacity:.6}
+#chBar{position:fixed;left:0;right:0;bottom:63px;z-index:2;background:var(--ink);border-top:1px solid var(--line)}
+#chBar .acts2{padding:10px 16px;border:0}
+#changes.has{padding-bottom:84px}
+#changes .top{align-items:center;justify-content:flex-start;gap:6px;margin-bottom:4px}
+#changes .top .icon{margin:0 0 0 -12px;color:var(--text)}
+#changes .sub{margin:0}
+.ver{margin-top:22px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.ver.new{border-color:rgba(95,98,241,.65)}
+.vhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.vhead h2{font-size:18px;color:var(--text)}
+.pill{padding:2px 9px;border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--soft)}
+.new .pill{border-color:var(--accent);color:var(--tint)}
+.vhead time{margin-left:auto;font-size:13px;color:var(--soft)}
+.ver h3{margin:18px 0 8px;font-size:14px;font-weight:500;color:var(--soft)}
+.ver p{margin:12px 0 0;font-size:14px;line-height:1.45;color:var(--soft)}
+.vhead+p,.vhead+h3{margin-top:0}
 .x.on{color:var(--tint)}.x.on svg{width:20px;fill:currentColor}
 .star[aria-pressed=true] svg{fill:currentColor}
 #undo{position:fixed;left:16px;right:16px;bottom:76px;z-index:3;display:flex;align-items:center;gap:12px;min-height:50px;padding:0 6px 0 16px;background:#19181D;border:1px solid #3A393F;border-radius:12px;font-size:15px}
@@ -102,7 +134,8 @@ section{margin-top:26px}
 .form .acts .main{background:var(--accent);border-color:var(--accent);color:#FFF}
 .form .acts .bad{color:#FF9B8F}
 
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--ink);border-top:1px solid var(--line);z-index:2}
+/* The editor's tabs (MainActivity) and the forum's bar (frame-ui.js) have these same sizes. */
+nav{position:fixed;left:0;right:0;bottom:0;padding:0 8px;display:flex;justify-content:center;background:var(--ink);border-top:1px solid var(--line);z-index:2}
 nav button{flex:1;max-width:240px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--soft)}
 nav svg{width:22px;height:22px}
 nav [aria-current=page]{color:var(--text)}
@@ -143,7 +176,9 @@ mark{background:none;color:var(--tint);font-weight:500}
     <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search tools and community" aria-label="Search tools and community"></label>
   <div id="results" hidden><section><div class="list" id="found"></div></section></div>
   <main id="main">
-    <section id="upBox" hidden><div class="up"><b id="upTitle"></b><p id="upNotes"></p><p id="upBad" role="alert"></p><div class="acts"><button id="upLater">Later</button><button id="upGo" class="main">Update</button></div></div></section>
+    <section id="upBox" hidden><div class="up"><div class="head"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14"/></svg><div><b id="upTitle"></b><span id="upSub"></span></div></div>
+      <div class="bar" id="upLine" hidden><i></i></div><ul id="upList"></ul><p class="upBad" id="upBad" role="alert"></p><button class="all" id="upAll"></button>
+      <div class="acts2" id="upActs"><button id="upLater">Later</button><button id="upGo" class="main">Update</button></div></div></section>
     <section id="contBox" hidden><div class="head"><h2>Continue</h2></div><div class="list" id="cont"></div></section>
     <section id="dayBox" hidden><div class="head"><h2>Community page of the day</h2><button id="dayNext">Show another</button></div><div id="day"></div></section>
     <div id="groups"></div>
@@ -173,6 +208,12 @@ mark{background:none;color:var(--tint);font-weight:500}
   <div id="fav"></div>
   <p class="note" id="noFav">No favourites yet. Tap the star on anything in Community, or choose Add to favourites in a page’s menu.</p>
   <section id="recBox" hidden><div class="head"><h2>Recent</h2><button id="clear">Clear</button></div><div class="list" id="rec"></div></section>
+</div>
+
+<div id="changes" hidden>
+  <div class="top"><button class="icon" id="chBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M19.500 12h-15M11 5.500 4.500 12l6.500 6.500"/></svg></button><div><h1>What’s new</h1><p class="sub" id="chSub"></p></div></div>
+  <div id="chList"></div>
+  <div id="chBar" hidden><div class="bar" id="chLine" hidden><i></i></div><p class="upBad" id="chBad" role="alert"></p><div class="acts2"><button id="chLater">Later</button><button id="chGo" class="main">Update</button></div></div>
 </div>
 
 <div id="undo" role="status" hidden><span id="undoText"></span><button id="undoGo">Undo</button></div>
@@ -293,15 +334,74 @@ GROUPS.forEach(function (g) {
 });
 
 /* A new version of the app itself. It's only downloaded once Update is tapped. */
-function drawUpdate(u) {
-  $('upBox').hidden = !u;
-  if (!u) return;
-  $('upTitle').textContent = u.busy ? (u.percent < 100 ? 'Getting version ' + u.version + '\u2026 ' + Math.max(0, u.percent) + '%' : 'Installing version ' + u.version + '\u2026') : 'Version ' + u.version + ' is ready';
-  $('upNotes').textContent = u.busy ? 'The app closes while Android installs it. Open it again after that.' : u.notes;
-  $('upBad').textContent = u.busy ? '' : u.problem || '';
-  $('upLater').hidden = u.busy;
-  $('upGo').disabled = u.busy;
-  $('upGo').textContent = u.busy ? 'Updating\u2026' : u.problem ? 'Try again' : 'Update';
+function drawUpdate(s) {
+  var u = s.update, log = s.log || [];
+  var fresh = u ? log.filter(function (r) { return after(r.version, s.installed) && !after(r.version, u.version); }) : [];
+  $('upBox').hidden = !u || u.later;
+  $('chBar').hidden = !u;
+  $('changes').classList.toggle('has', !!u);
+  if (u) {
+    $('upTitle').textContent = u.busy ? (u.percent < 100 ? 'Getting version ' + u.version : 'Installing version ' + u.version) : 'Version ' + u.version + ' is ready';
+    $('upSub').textContent = u.busy ? (u.percent < 100 ? Math.max(0, u.percent) + '%' : 'The app closes while Android installs it. Open it again after that.') : 'You have ' + s.installed;
+    ['up', 'ch'].forEach(function (k) {
+      $(k + 'Bad').textContent = u.busy ? '' : u.problem || '';
+      $(k + 'Later').hidden = u.busy || u.later;
+      $(k + 'Go').disabled = u.busy;
+      $(k + 'Go').textContent = !u.busy ? (u.problem ? 'Try again' : 'Update') : k === 'ch' && u.percent < 100 ? 'Updating\u2026 ' + Math.max(0, u.percent) + '%' : 'Updating\u2026';
+      $(k + 'Line').hidden = !u.busy;
+      $(k + 'Line').firstChild.style.width = Math.max(0, u.percent) + '%';
+    });
+    var points = [];
+    fresh.forEach(function (r) { points = points.concat(notes(r).filter(function (n) { return n.kind === 'li'; })); });
+    fill($('upList'), u.busy ? [] : points.slice(0, 3).map(function (n) { return el('li', '', n.text); }));
+    $('upAll').textContent = points.length > 3 ? 'See all ' + points.length + ' changes' : 'See all changes';
+    $('upAll').append(icon('up'));
+    $('upAll').hidden = !log.length;
+  }
+  drawLog(s, log);
+}
+/* All releases with their notes, newest first. Only drawn again when something in it changed. */
+var drawn = '';
+function drawLog(s, log) {
+  $('chSub').textContent = s.installed ? 'You have version ' + s.installed : '';
+  var key = JSON.stringify([s.installed, log]);
+  if (key === drawn) return;
+  drawn = key;
+  fill($('chList'), log.length ? log.map(function (r) {
+    var isNew = after(r.version, s.installed), box = el('article', 'ver' + (isNew ? ' new' : '')), top = el('div', 'vhead'), ul = null, day = new Date(r.date);
+    top.append(el('h2', '', r.version));
+    if (isNew || r.version === s.installed) top.append(el('span', 'pill', isNew ? 'New' : 'Installed'));
+    if (!isNaN(day)) top.append(el('time', '', day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })));
+    box.append(top);
+    var list = notes(r);
+    list.forEach(function (n) {
+      if (n.kind !== 'li') { ul = null; box.append(el(n.kind, '', n.text)); return; }
+      if (!ul) box.append(ul = el('ul'));
+      ul.append(el('li', '', n.text));
+    });
+    if (!list.length) box.append(el('p', '', 'No notes were written for this version.'));
+    return box;
+  }) : [el('p', 'note', 'The list of changes hasn\u2019t loaded yet. It needs an internet connection.')]);
+}
+/* Whether version a comes after b. */
+function after(a, b) {
+  var x = String(a).split('.'), y = String(b).split('.');
+  for (var i = 0; i < Math.max(x.length, y.length); i++) {
+    var d = (+x[i] || 0) - (+y[i] || 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+/* A release's notes as headings (h3), points (li) and plain lines (p), without markdown's signs. */
+function notes(r) {
+  return String(r.text || '').replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).map(function (line) {
+    var kind = /^\s*#+\s/.test(line) ? 'h3' : /^\s*([-*+]|\d+[.)])\s+/.test(line) ? 'li' : 'p';
+    var text = line.replace(/^\s*(#+|[-*+]|\d+[.)])\s+/, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*|__|`/g, '').replace(/(^|\s)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2').trim();
+    return { kind: kind, text: text };
+  }).filter(function (n) {
+    return n.text && !/^[-*_=]{3,}$/.test(n.text) && !/^full changelog/i.test(n.text) && !(n.kind === 'h3' && /^(version |v)?[\d.]+$/i.test(n.text));
+  });
 }
 function neat(t) { return String(t).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+(?=\S)/u, ''); }
 function render(s) {
@@ -311,7 +411,7 @@ function render(s) {
   s.recents = s.recents.filter(function (p) { var k = short(p.url); return !had[k] && (had[k] = true); }); /* one row for each page */
   $('acct').textContent = s.loggedIn ? 'Account' : 'Log in';
   $('mode').textContent = s.light ? 'Dark mode' : 'Light mode';
-  drawUpdate(s.update);
+  drawUpdate(s);
   /* Continue: pages still open first, then the latest others, three at most. */
   var cont = s.open.map(function (p, i) {
     return row('back', p.title, 'Still open', function () { app.resume(i); },
@@ -433,14 +533,16 @@ $('org').onclick = function () { organising = !organising; editing = null; $('fa
 try { $('fsort').value = localStorage.getItem('ppFavSort') || 'mine'; } catch (e) { }
 if (!$('fsort').value) $('fsort').value = 'mine';
 $('fsort').onchange = function () { try { localStorage.setItem('ppFavSort', $('fsort').value); } catch (e) { } drawFav(); };
-function stars() { Array.prototype.forEach.call(document.querySelectorAll('.star'), mark); }
 function mark(b) {
   var yes = isFav(b.dataset.url);
   b.setAttribute('aria-pressed', yes);
   b.setAttribute('aria-label', (yes ? 'Remove from favourites: ' : 'Add to favourites: ') + b.dataset.title);
 }
-$('upGo').onclick = function () { app.update(); };
+$('upGo').onclick = $('chGo').onclick = function () { app.update(); };
 $('upLater').onclick = function () { app.updateLater(); };
+$('chLater').onclick = function () { app.updateLater(); showView('home'); };
+$('upAll').onclick = function () { showView('changes'); };
+$('chBack').onclick = function () { showView('home'); };
 $('acct').onclick = function () { app.account(); };
 $('mode').onclick = function () { app.light(!state.light); };
 $('clear').onclick = function () { app.clearRecents(); };
@@ -489,8 +591,9 @@ function showView(v) {
   $('home').hidden = v !== 'home';
   $('community').hidden = v !== 'community';
   $('saved').hidden = v !== 'saved';
+  $('changes').hidden = v !== 'changes';
   [['navHome', 'home'], ['navCommunity', 'community'], ['navSaved', 'saved']].forEach(function (n) {
-    if (n[1] === v) $(n[0]).setAttribute('aria-current', 'page'); else $(n[0]).removeAttribute('aria-current');
+    if (n[1] === (v === 'changes' ? 'home' : v)) $(n[0]).setAttribute('aria-current', 'page'); else $(n[0]).removeAttribute('aria-current');
   });
   if (v === 'community') { list(); refresh(false); }
 }
@@ -511,6 +614,7 @@ function goBack() {
     if (organising) $('org').onclick(); else showView('home');
     return true;
   }
+  if (view === 'changes') { showView('home'); return true; }
   if ($('q').value) { $('q').value = ''; find(); return true; }
   return false;
 }

@@ -19,6 +19,10 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -61,7 +65,7 @@ final class Updater {
         }
     }
 
-    private static int code(Context c) {
+    static int code(Context c) {
         try {
             return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
         } catch (Exception e) {
@@ -73,13 +77,22 @@ final class Updater {
     JSONObject card() {
         String version = prefs.getString("version", "");
         if (!Release.newer(version, installed(app))) return null;
-        if (!busy && System.currentTimeMillis() < prefs.getLong("later", 0)) return null;
         JSONObject o = new JSONObject();
         try {
-            o.put("version", version).put("notes", prefs.getString("notes", "")).put("busy", busy)
-                    .put("percent", percent).put("problem", problem);
+            // later: put off, so not on Home for now, but still on the page with all changes.
+            o.put("version", version).put("busy", busy).put("percent", percent).put("problem", problem)
+                    .put("later", !busy && System.currentTimeMillis() < prefs.getLong("later", 0));
         } catch (org.json.JSONException ignored) { }
         return o;
+    }
+
+    /** Every release and its notes, newest first, for the page with all changes. */
+    JSONArray log() {
+        try {
+            return new JSONArray(prefs.getString("log", "[]"));
+        } catch (org.json.JSONException e) {
+            return new JSONArray();
+        }
     }
 
     void later() {
@@ -91,7 +104,10 @@ final class Updater {
     interface Answer { void say(String text); }
 
     /** Looks for a new version. answer is null for the quiet check when the app opens. */
-    void check(final Answer answer) {
+    void check(Answer answer) { check(answer, true); }
+
+    /** showCard: also show a new version on Home again if it was put off. */
+    void check(final Answer answer, final boolean showCard) {
         if (checking || busy || source.isEmpty()) return;
         if (answer == null && System.currentTimeMillis() - prefs.getLong("checked", 0) < EVERY) return;
         checking = true;
@@ -109,7 +125,7 @@ final class Updater {
                     @Override public void run() {
                         checking = false;
                         if (answer != null) {
-                            prefs.edit().remove("later").apply();
+                            if (showCard) prefs.edit().remove("later").apply();
                             answer.say(text);
                         }
                         listener.changed();
@@ -120,7 +136,7 @@ final class Updater {
     }
 
     private String look() throws Exception {
-        HttpURLConnection c = open("https://api.github.com/repos/" + source + "/releases/latest");
+        HttpURLConnection c = open("https://api.github.com/repos/" + source + "/releases?per_page=30");
         c.setRequestProperty("Accept", "application/vnd.github+json");
         int status = c.getResponseCode();
         if (status == 404) {
@@ -128,26 +144,51 @@ final class Updater {
             return "There are no releases yet.";
         }
         if (status != 200) throw new IOException("GitHub answered " + status);
-        JSONObject r = new JSONObject(new String(read(c.getInputStream(), 2 * 1024 * 1024), "UTF-8"));
-        String version = Release.tidy(r.optString("tag_name"));
-        JSONArray files = r.optJSONArray("assets");
+        JSONArray all = new JSONArray(new String(read(c.getInputStream(), 2 * 1024 * 1024), "UTF-8"));
+        List<JSONObject> releases = new ArrayList<JSONObject>();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject r = all.getJSONObject(i);
+            if (!r.optBoolean("draft") && !r.optBoolean("prerelease") && !Release.tidy(r.optString("tag_name")).isEmpty()) releases.add(r);
+        }
+        if (releases.isEmpty()) {
+            prefs.edit().putLong("checked", System.currentTimeMillis()).apply();
+            return "There are no releases yet.";
+        }
+        Collections.sort(releases, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                String x = a.optString("tag_name"), y = b.optString("tag_name");
+                return Release.newer(x, y) ? -1 : Release.newer(y, x) ? 1 : 0;
+            }
+        });
+        JSONArray log = new JSONArray();
         JSONObject apk = null;
-        for (int i = 0; files != null && i < files.length(); i++) {
-            JSONObject f = files.getJSONObject(i);
-            if (f.optString("name").toLowerCase().endsWith(".apk") && f.optString("browser_download_url").startsWith("https://github.com/")) {
-                apk = f;
-                break;
+        String version = "";
+        for (JSONObject r : releases) {
+            String name = Release.tidy(r.optString("tag_name")), text = r.isNull("body") ? "" : r.optString("body");
+            log.put(new JSONObject().put("version", name).put("date", r.optString("published_at"))
+                    .put("text", text.length() > 8000 ? text.substring(0, 8000) : text));
+            if (apk == null) {
+                apk = apkOf(r);
+                version = name;
             }
         }
-        SharedPreferences.Editor e = prefs.edit().putLong("checked", System.currentTimeMillis());
+        SharedPreferences.Editor e = prefs.edit().putLong("checked", System.currentTimeMillis()).putString("log", log.toString()).remove("notes");
         if (apk == null || !Release.newer(version, installed(app))) {
             e.remove("version").apply();
             return "You have the latest version, " + installed(app) + ".";
         }
         if (!version.equals(prefs.getString("version", ""))) e.remove("later");
-        e.putString("version", version).putString("notes", Release.notes(r.optString("body")))
-                .putString("url", apk.getString("browser_download_url")).putString("digest", apk.optString("digest")).apply();
+        e.putString("version", version).putString("url", apk.getString("browser_download_url")).putString("digest", apk.optString("digest")).apply();
         return "Version " + version + " is ready. You'll find it at the top of Home.";
+    }
+
+    private static JSONObject apkOf(JSONObject release) throws org.json.JSONException {
+        JSONArray files = release.optJSONArray("assets");
+        for (int i = 0; files != null && i < files.length(); i++) {
+            JSONObject f = files.getJSONObject(i);
+            if (f.optString("name").toLowerCase().endsWith(".apk") && f.optString("browser_download_url").startsWith("https://github.com/")) return f;
+        }
+        return null;
     }
 
     /** Downloads the new version and hands it to Android to install. */

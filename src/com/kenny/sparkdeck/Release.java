@@ -1,6 +1,6 @@
 package com.kenny.sparkdeck;
 
-/** Small helpers for release names and notes. No Android in here, so they are easy to test. */
+/** Small helpers for release names. No Android in here, so they are easy to test. */
 final class Release {
     private Release() {}
 
@@ -17,21 +17,6 @@ final class Release {
     /** "v1.10" becomes "1.10". */
     static String tidy(String tag) {
         return tag == null ? "" : tag.trim().replaceFirst("^[^0-9]*", "").replaceFirst("[^0-9.].*$", "");
-    }
-
-    /** Release notes without their markdown signs, at most a few lines. */
-    static String notes(String body) {
-        StringBuilder out = new StringBuilder();
-        int lines = 0;
-        for (String line : (body == null ? "" : body).split("\\r?\\n")) {
-            line = line.replaceAll("!?\\[([^\\]]*)\\]\\([^)]*\\)", "$1").replaceAll("^\\s*(#+|[-*+]|\\d+\\.)\\s+", "")
-                    .replaceAll("[*_`]{1,3}", "").trim();
-            if (line.isEmpty()) continue;
-            if (++lines > 6) break;
-            if (out.length() > 0) out.append('\n');
-            out.append(line.length() > 140 ? line.substring(0, 140) + "\u2026" : line);
-        }
-        return out.toString();
     }
 
     private static String[] parts(String v) { return tidy(v).split("\\."); }

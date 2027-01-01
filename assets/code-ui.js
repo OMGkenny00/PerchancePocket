@@ -131,6 +131,14 @@ var CODE = (function () {
   }
   return {
     can: function (which) { return !!pane(which); },
+    get: function (which) { var v = pane(which); return v ? words(now(v)) : null; },
+    put: function (which, text) {
+      var v = pane(which);
+      if (!v) return false;
+      if (v.setValue) v.setValue(text); else v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, userEvent: 'input.paste' });
+      if (ui && ui.root.style.display !== 'none') read();
+      return words(now(v)) === text;
+    },
     open: function (which, space) {
       if (!ui) build();
       var fresh = which !== name || ui.root.style.display === 'none';

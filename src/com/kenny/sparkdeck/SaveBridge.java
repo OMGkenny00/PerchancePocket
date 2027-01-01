@@ -195,6 +195,28 @@ final class SaveBridge {
         d.show();
     }
 
+    /** A text file other apps can be given. Replaces the one made last time, so they don't pile up. */
+    Uri textFile(String name, String text) {
+        ContentResolver cr = app.getContentResolver();
+        android.content.SharedPreferences p = app.getPreferences(0);
+        String old = p.getString("textFile", "");
+        try { if (!old.isEmpty()) cr.delete(Uri.parse(old), null, null); } catch (RuntimeException ignored) { }
+        try {
+            ContentValues v = new ContentValues();
+            v.put("_display_name", name);
+            v.put("mime_type", "text/plain");
+            v.put("relative_path", "Download/Perchance Pocket");
+            Uri item = cr.insert(Uri.parse("content://media/external/downloads"), v);
+            if (item == null) return null;
+            OutputStream out = cr.openOutputStream(item);
+            try { out.write(text.getBytes("UTF-8")); } finally { out.close(); }
+            p.edit().putString("textFile", item.toString()).apply();
+            return item;
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
     private void storeInBackground(final Pending p) {
         new Thread(new Runnable() {
             @Override public void run() { store(p); }
