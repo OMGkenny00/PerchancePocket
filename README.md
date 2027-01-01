@@ -62,9 +62,9 @@ From version 0.0.3, your phone may say **"Harmful app blocked"** when you instal
 - It keeps running in the background while the AI helper builds.
 - New in 0.0.3: the buddy can show over other apps, and your own AI agent can connect to the app. Both are off until you turn them on.
 
-**What we're doing.** We believe the warning is a mistake, and we've sent Google an appeal. We'll update this page when there's an answer.
+**What we're doing.** We believe the warning is a mistake, and we sent Google an appeal on 1 January 2027. Google doesn't reply to these appeals, so the only sign will be whether the warning stops. We'll update this page if it does.
 
-**What you can do.** It's your choice. All the code is here, so you can read it or [build the app yourself](CONTRIBUTING.md). Only download the APK from this project's [releases](https://github.com/OMGkenny00/PerchancePocket/releases). GitHub shows a SHA-256 code next to each file, so you can check that yours is the same. If you trust it, choose **Install anyway**. If you'd rather wait for Google's answer, that's fine too. Please leave Play Protect switched on either way.
+**What you can do.** It's your choice. All the code is here, so you can read it or [build the app yourself](CONTRIBUTING.md). Only download the APK from this project's [releases](https://github.com/OMGkenny00/PerchancePocket/releases). GitHub shows a SHA-256 code next to each file, so you can check that yours is the same. If you trust it, choose **Install anyway**. If you'd rather wait and see if the warning goes away, that's fine too. Please leave Play Protect switched on either way.
 
 ## Privacy and adverts
 
