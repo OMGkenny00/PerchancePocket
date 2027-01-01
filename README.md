@@ -30,16 +30,17 @@ It's a non-profit project made by a fan. It isn't made or run by Perchance.
 - **A clean look** for Perchance's own tools, in dark or light. Pages made by the community keep their original style
 - **Community browser** with search, categories, sorting and a page of the day
 - **Favourites** you can sort, group and rename
-- **The AI helper as a chat screen**, with your live page one tap away
+- **The AI helper as a chat screen**, with your live page, the code and the HTML one tap away
+- **Your own AI, if you have one**: work on your page from a chat app, an agent on your phone or a folder
 - **Login and account pages** that fit your phone
 - **One movable menu button** in place of the top bar and floating buttons
-- **Updates inside the app**, offered on the home page when they're out
+- **Updates inside the app**, offered on the home page when they're out, with a list of what's new
 
 ### Meet the buddy
 
 <img src="docs/buddy.png" alt="The buddy: resting, working, working, celebrating and done" width="420">
 
-He sits at the top of the screen while the AI helper builds, and tells you when it's done. Tap him to go straight to your page.
+He sits at the top of the screen while the AI helper builds, and tells you when it's done. Tap him to go straight to your page. If you allow it, he stays on your screen in other apps too, so you can check on progress.
 
 ## Install
 
@@ -52,9 +53,11 @@ You need Android 10 or newer.
 ## Privacy and adverts
 
 - Your email and password are typed into Perchance's own form. The app restyles that form and doesn't read what you type.
-- Favourites and recent pages stay on your phone. The app has no server and no tracking of its own. It asks GitHub for the latest release when it opens, at most every six hours.
+- Favourites and recent pages stay on your phone. The app has no server and no tracking of its own. It asks GitHub for new releases when it opens, at most every six hours.
 - Perchance's adverts stay visible and full size, because they pay for the site. Please keep it that way in contributions.
 - While the AI helper is building, the app shows a notification and stays running. It stops as soon as the helper is done.
+- **Display over other apps** is only asked for if you let the buddy out, and only used to show him.
+- The link for your own agent is off until you turn it on. It only answers on your phone, needs a key, and turns itself off after two hours without use. What your own AI does with your code is between you and that AI.
 
 ## Something wrong?
 
