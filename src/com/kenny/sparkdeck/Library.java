@@ -36,11 +36,11 @@ final class Library {
     }
 
     void remove(String key, String url) {
-        save(key, without(list(key), url));
+        save(key, without(list(key), url, false));
     }
 
     void addFirst(String key, String url, String title) {
-        JSONArray rest = without(list(key), url);
+        JSONArray rest = without(list(key), url, key.equals(RECENTS));
         JSONArray out = new JSONArray();
         JSONObject first = entry(url, title);
         if (key.equals(FAVOURITES)) {
@@ -128,12 +128,13 @@ final class Library {
         return t;
     }
 
-    private static JSONArray without(JSONArray a, String url) {
-        String k = saved(url);
+    /** wholePage: forum threads count as the one forum page, so they don't fill the recent list. */
+    private static JSONArray without(JSONArray a, String url, boolean wholePage) {
+        String k = wholePage ? key(url) : saved(url);
         JSONArray out = new JSONArray();
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
-            if (o != null && !k.equals(saved(o.optString("url")))) out.put(o);
+            if (o != null && !k.equals(wholePage ? key(o.optString("url")) : saved(o.optString("url")))) out.put(o);
         }
         return out;
     }

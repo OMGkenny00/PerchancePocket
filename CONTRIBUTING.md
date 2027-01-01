@@ -35,8 +35,8 @@ The first build makes its own test key. Uninstall the released app before instal
 ## Publish a new version
 
 1. Raise `android:versionCode` (always, it must never go down) and `android:versionName` in `AndroidManifest.xml`, then build with the project's own signing key. Android refuses an update signed with any other key.
-2. On GitHub: **Releases > Draft a new release**. The tag must be the version name, such as `v0.0.2`.
+2. On GitHub: **Releases > Draft a new release**. The tag must be the version name, such as `v0.0.3`.
 3. Write what's new, in a few short lines. The app shows the first six.
-4. Attach the APK, leave **Set as the latest release** ticked, and publish.
+4. Attach the APK, with the version in its file name so that the wrong one can't be picked, leave **Set as the latest release** ticked, and publish.
 
 The app looks in the repository named in `assets/update-source.txt`. A fork should put its own name there.

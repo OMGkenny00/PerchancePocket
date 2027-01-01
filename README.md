@@ -17,11 +17,12 @@ Perchance Pocket puts a new interface on top of [perchance.org](https://perchanc
 
 It's a non-profit project made by a fan. It isn't made or run by Perchance.
 
-<!-- Screenshots: put the pictures in docs/ and add them here, for example:
 <p align="center">
-  <img src="docs/home.png" width="30%"> <img src="docs/images.png" width="30%"> <img src="docs/helper.png" width="30%">
+  <img src="docs/home.png" width="24%" alt="Home, with images, chat and stories">
+  <img src="docs/ai-helper.png" width="24%" alt="The AI helper building a page, with the buddy at the top">
+  <img src="docs/community.png" width="24%" alt="Community, with search, categories and sorting">
+  <img src="docs/story.png" width="24%" alt="The story generator in the app's look">
 </p>
--->
 
 ## What you get
 

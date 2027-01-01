@@ -195,6 +195,7 @@ public class MainActivity extends Activity {
 
         root = new FrameLayout(this);
         root.setBackgroundColor(INK);
+        root.setClipToPadding(false); // the buddy may sit beside the camera
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
                 // Full screen, but never under the front camera or the keyboard.
@@ -1206,7 +1207,7 @@ public class MainActivity extends Activity {
     }
 
     private void showMore(final WebView w, final String url) {
-        Sheet m = new Sheet("More options");
+        Sheet m = new Sheet("More options, version " + Updater.installed(this));
         if (url != null) {
             m.row("Share link", new Runnable() {
                 @Override public void run() {

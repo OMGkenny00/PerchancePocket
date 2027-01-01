@@ -225,7 +225,7 @@ html[data-pp-skin=read] :is(pre,code){background:#151517!important;color:#EDEDEF
     var raw = (e.textContent || '').replace(/[\uFE0E\uFE0F\u200D\s]/g, ''), k = raw.length < 6 && DRAW[raw];
     if (!k) { if (e.hasAttribute('data-ppi')) { e.removeAttribute('data-ppi'); e.style.removeProperty('--ppi'); } return false; }
     if (e.getAttribute('data-ppi') !== k) {
-      e.style.setProperty('--ppi', "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.700' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='" + LINES[k] + "'/%3E%3C/svg%3E\")");
+      e.style.setProperty('--ppi', "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='" + (k === 'dots' ? 3 : 1.7) + "' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='" + LINES[k] + "'/%3E%3C/svg%3E\")");
       if (e.tagName !== 'BUTTON' && getComputedStyle(e).display === 'inline') put(e, 'data-pp-flat', '');
       put(e, 'data-ppi', k);
       if (!e.title && !e.getAttribute('aria-label')) e.setAttribute('aria-label', { edit: 'Edit', bin: 'Delete', again: 'Try again', star: 'Favourite', folder: 'Folder', tag: 'Rename', save: 'Save', people: 'Duplicate', link: 'Share', find: 'Search', menu: 'Menu', full: 'Full screen', plus: 'Add', close: 'Close', dots: 'More' }[k] || k);

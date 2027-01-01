@@ -307,6 +307,8 @@ function neat(t) { return String(t).replace(/^[\p{Extended_Pictographic}\uFE0F\u
 function render(s) {
   state = s;
   s.open.concat(s.recents).forEach(function (p) { p.title = neat(p.title); });
+  var had = {};
+  s.recents = s.recents.filter(function (p) { var k = short(p.url); return !had[k] && (had[k] = true); }); /* one row for each page */
   $('acct').textContent = s.loggedIn ? 'Account' : 'Log in';
   $('mode').textContent = s.light ? 'Dark mode' : 'Light mode';
   drawUpdate(s.update);
