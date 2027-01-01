@@ -24,7 +24,7 @@
      on it presses the forum's real button underneath. Nothing inside the forum is changed, so its
      code, which redraws that bar all the time, never trips over this. */
   if (/^\/forum\/?$/.test(location.pathname) && P.forum) (function () {
-    var joined = null, ui = null, was = '', card = null, pressed = 0;
+    var joined = null, ui = null, was = '', card = null;
     /* The same line icons as the app's Home screen (home.html). */
     var ICONS = { home: '<path d="M4 11l8-7 8 7M6 9.500V20h12V9.500"/>', posts: '<path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01"/>', messages: '<path d="M4 5.500h16v11H11l-4 3.500v-3.500H4z"/>',
       alerts: '<path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/>', more: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="2.6"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', add: '<path d="M12 6v12M6 12h12"/>' };
@@ -93,13 +93,42 @@
       while (e.parentElement && e !== document.body && !(solid(getComputedStyle(e).backgroundColor) && e.getBoundingClientRect().height > 90)) e = e.parentElement;
       return e === document.body || !e.parentElement ? null : { box: e, row: row };
     }
-    function drop() { if (card) card.remove(); card = null; }
+    var round = 0;
+    function drop() { round++; if (card) card.remove(); card = null; }
+    /* The forum closes its pop-up, and may swallow the tap, when you touch anything outside it. This script
+       runs before the forum's, so it takes touches on the card first, by place: even a layer on top of it
+       doesn't matter. Nothing else is touched. */
+    var held = false, quiet = 0, spot = null;
+    function inCard(e) {
+      var t = e.changedTouches ? e.changedTouches[0] : e, r = card ? card.getBoundingClientRect() : Date.now() < quiet ? spot : null;
+      return !!r && !!t && t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom;
+    }
+    function openApp() {
+      held = false; quiet = Date.now() + 500; spot = card.getBoundingClientRect(); /* the rest of this tap is still to come */
+      drop();
+      P.forum(T, 'menu');
+      setTimeout(function () { if (popup()) press('more'); }, 60);
+    }
+    ['touchstart', 'pointerdown', 'mousedown', 'touchend', 'pointerup', 'mouseup', 'click', 'pointercancel', 'touchcancel'].forEach(function (n) {
+      window.addEventListener(n, function (e) {
+        if (!e.isTrusted) return; /* press() */
+        var mine = (n === 'click' && !e.detail ? !!card && card.contains(e.target) : inCard(e));
+        if (!held && !mine) return;
+        e.stopImmediatePropagation();
+        if (n === 'click' && e.cancelable) e.preventDefault();
+        if (/down|start/.test(n)) held = mine && !!card;
+        else if (/cancel/.test(n)) { if (n === 'pointercancel') held = false; }
+        else if (n === 'pointerup') { if (held && mine && card) openApp(); held = false; }
+        else if (n === 'click' && mine && card) openApp(); /* a screen reader or keyboard */
+      }, { capture: true, passive: n !== 'click' });
+    });
     function more() {
-      var tries = 0;
+      var tries = 0, mine = ++round;
       (function look() {
+        if (mine !== round) return;
         var p = popup();
         if (!p) {
-          if (card) { if (Date.now() - pressed > 700) drop(); else setTimeout(look, 120); return; }
+          if (card) { if (held) setTimeout(look, 120); else drop(); return; }
           if (++tries < 12) setTimeout(look, 40); else P.forum(T, 'menu'); /* nothing opened, so go straight to the app's menu */
           return;
         }
@@ -107,8 +136,6 @@
         if (!card) {
           card = document.createElement('button'); card.id = 'pp-app-row'; card.type = 'button';
           card.innerHTML = svg('menu', 18) + '<span>App menu</span>';
-          card.onpointerdown = function () { pressed = Date.now(); };
-          card.onclick = function (e) { e.stopPropagation(); pressed = 0; drop(); setTimeout(function () { if (popup()) press('more'); P.forum(T, 'menu'); }, 50); };
           document.documentElement.appendChild(card);
         }
         var z = 0; for (var q = p.box; q; q = q.parentElement) z = Math.max(z, parseInt(getComputedStyle(q).zIndex, 10) || 0);
