@@ -110,7 +110,7 @@ html[data-pp-ai] [role=menu]{position:fixed!important;left:12px!important;right:
     return {
       send: id('aiAgentSendBtn') || named(/^send$/i), stop: id('aiAgentStopBtn') || named(/^stop$/i),
       fresh: id('aiAgentNewChatBtn') || named(/^new chat/i), files: named(/^files/i), history: named(/^history/i),
-      attach: named(/^attach/i), drafts: named(/^draft/i), agent: named(/^connect/i)
+      attach: named(/^attach/i), drafts: named(/^draft/i)
     };
   }
 
@@ -250,7 +250,7 @@ html[data-pp-ai] [role=menu]{position:fixed!important;left:12px!important;right:
 
     if (ui.title.textContent !== (history ? 'History' : 'AI helper')) ui.title.textContent = history ? 'History' : 'AI helper';
     ui.back.hidden = !history; ui.fresh.hidden = ui.size.hidden = !!history;
-    [['fresh', t.fresh], ['attach', t.attach], ['files', t.files], ['history', t.history], ['drafts', t.drafts], ['agent', t.agent]].forEach(function (x) {
+    [['fresh', t.fresh], ['attach', t.attach], ['files', t.files], ['history', t.history], ['drafts', t.drafts]].forEach(function (x) {
       ui[x[0]].disabled = !x[1] || x[1].disabled;
     });
     if (now) { clearTimeout(ending); ending = 0; if (told !== true) { told = true; if (P && P.helper) P.helper(T, true); } }
@@ -337,8 +337,7 @@ html[data-pp-ai] [role=menu]{position:fixed!important;left:12px!important;right:
     ui.files = button('Files', '', files);
     ui.history = button('History', '', press('history'));
     ui.drafts = button('Drafts', '', act('drafts'));
-    ui.agent = button('Agent', '', function () { var b = find() && tools().agent; if (b) present('agent', function () { b.click(); return true; }); });
-    [ui.attach, ui.files, ui.history, ui.drafts, ui.agent].forEach(function (e) { nav.appendChild(e); });
+    [ui.attach, ui.files, ui.history, ui.drafts].forEach(function (e) { nav.appendChild(e); });
     [head, ui.list, ui.state, ui.note, say, nav].forEach(function (e) { ui.root.appendChild(e); });
     /* What is typed here must not also trigger Perchance's keyboard shortcuts. */
     ['keydown', 'keypress', 'keyup'].forEach(function (k) { ui.root.addEventListener(k, function (e) { e.stopPropagation(); }); });
@@ -379,6 +378,7 @@ html[data-pp-ai] [role=menu]{position:fixed!important;left:12px!important;right:
     document.documentElement.appendChild(n);
   }
   return {
+    working: function () { return !!busy; },
     open: open, close: close, sync: function () { if (ui && ui.root.style.display !== 'none') later(); }, strip: strip, find: find,
     back: function () {
       var h = want === 'files' && id('pp-head');

@@ -94,6 +94,8 @@ public class MainActivity extends Activity {
         boolean busy;
         /** It was stopped by you, not finished. */
         boolean stopped;
+        /** What the Save tab says. */
+        String save = "Save";
         /** It has finished, and you haven't looked yet. */
         boolean unseen;
         /** You typed something on this page, so it may hold unfinished work. */
@@ -188,7 +190,7 @@ public class MainActivity extends Activity {
                 + readAsset("skin.js") + "\n" + readAsset("frame-ui.js"))
                 .replace("%TOKEN%", saver.token).replace("%LIGHT%", String.valueOf(light));
         frameScript = themed(frameScript);
-        pageScript = readAsset("page-ui.js").replace("/*%AI%*/", readAsset("ai-ui.js"))
+        pageScript = readAsset("page-ui.js").replace("/*%AI%*/", readAsset("ai-ui.js")).replace("/*%CODE%*/", readAsset("code-ui.js"))
                 .replace("/*%ACCOUNT%*/", readAsset("account-ui.js"))
                 .replace("%TOKEN%", pageToken);
         pageScript = themed(pageScript);
@@ -1080,6 +1082,10 @@ public class MainActivity extends Activity {
             TextView t = (TextView) panelBar.getChildAt(i);
             boolean ai = t.getTag().equals("ai");
             t.setTextColor(t.getTag().equals(st.panel) || (ai && st.panel.equals("files")) ? TINT : colour(0xFF8C8C98));
+            if (t.getTag().equals("save")) {
+                t.setText(st.save);
+                if (!st.save.equals("Save")) t.setTextColor(TINT);
+            }
             if (ai) t.setText(st.busy ? "Working\u2026" : "AI helper");
         }
     }
@@ -1125,7 +1131,7 @@ public class MainActivity extends Activity {
             // These have their own places in the app.
             if (low.startsWith("forum") || low.equals("generators") || low.equals("new")
                     || low.equals("login") || low.equals("account")) continue;
-            if (low.equals("save") && state(w).editing) continue;
+            if (low.startsWith("sav") && state(w).editing) continue; // it's a tab at the bottom
             m.row(friendly(label), new Runnable() {
                 @Override public void run() {
                     // A fresh load straight into the editor is steadier than opening it over the page.
@@ -1483,11 +1489,37 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- editor panels
 
+    /** What the Save tab says. Goes back to "Save" after a moment, unless it's 0. */
+    private void saveWord(final WebView w, final String word, int moment) {
+        final PageState st = state(w);
+        st.save = word;
+        if (isShown(w)) updateBar();
+        if (moment > 0) {
+            w.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (!word.equals(st.save)) return;
+                    st.save = "Save";
+                    if (isShown(w)) updateBar();
+                }
+            }, moment);
+        }
+    }
+
     private void showPanel(final String name) {
         if (current == null) return;
         final WebView w = current.top();
         if (name.equals("save")) {
-            tapOrMenu(w, "save");
+            hideKeyboard();
+            allowWindows(w);
+            ask(w, "save()", new ValueCallback<Object>() {
+                @Override public void onReceiveValue(Object how) {
+                    if (sessionOf(w) == null) return;
+                    if ("none".equals(how) || how == null) toast("Perchance isn't ready to save yet. Try again in a moment.");
+                    else if ("saved".equals(how)) saveWord(w, "Saved", 2500);
+                    else if ("saving".equals(how)) toast("Still saving. Keep this page open.");
+                    else saveWord(w, "Saving\u2026", 0);
+                }
+            });
             return;
         }
         state(w).panel = name;
@@ -1569,6 +1601,24 @@ public class MainActivity extends Activity {
                         st.unseen = false;
                     }
                     updateBuddy();
+                }
+            });
+        }
+        /** How a save is going: saving, saved, done, slow, stuck, unsure, or asked (Perchance opened a window instead). */
+        @JavascriptInterface public void saving(String token, final String what) {
+            if (!pageToken.equals(token)) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (sessionOf(w) == null) return;
+                    if (what.equals("saving")) saveWord(w, "Saving\u2026", 0);
+                    else if (what.equals("saved")) saveWord(w, "Saved", 2500);
+                    else if (what.equals("done")) saveWord(w, "Done", 2500);
+                    else if (what.equals("slow")) toast("Big pages take a while to save. Keep this page open.");
+                    else {
+                        saveWord(w, "Save", 0);
+                        if (what.equals("unsure")) toast("Perchance didn't confirm the save. Try Save once more.");
+                        if (what.equals("stuck")) toast("Perchance hasn't finished saving after 4 minutes. Copy your code from the Code and HTML tabs to be safe, then try again.");
+                    }
                 }
             });
         }
@@ -1785,6 +1835,7 @@ public class MainActivity extends Activity {
             state(v).editing = false;
             state(v).sheet = false;
             state(v).busy = false;
+            state(v).save = "Save";
             state(v).unseen = false;
             v.post(buddyLater);
             if (state(v).accountOnly && !state(v).thenAccount) {
